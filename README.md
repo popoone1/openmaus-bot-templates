@@ -10,7 +10,7 @@ All templates live in [`openmaus bot templates/`](./openmaus%20bot%20templates/)
 - **[KocelMemeDesk-Commander](./openmaus%20bot%20templates/KocelMemeDesk-Commander/)** —
   Stage 4/5 PAPER-only Solana memecoin desk with Commander-led
   Scanner → Analyst → Risk Manager → Trader handoffs, one shared ledger, and a
-  read-only live dashboard. `LIVE_TRADING=LOCKED`.
+  dashboard with PAPER-only stop-all and settings controls. `LIVE_TRADING=LOCKED`.
 
 ## Adding a future template
 

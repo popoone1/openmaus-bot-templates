@@ -7,7 +7,7 @@ and should be copied into the target bot's workspace as its own folder.
 
 | Template | Purpose | Safety |
 |---|---|---|
-| [KocelMemeDesk-Commander](./KocelMemeDesk-Commander/) | PAPER-only Commander-led Solana memecoin desk with live read-only dashboard | `PAPER` / `LIVE_TRADING=LOCKED`; no wallet, signing, live orders or shipped ledger |
+| [KocelMemeDesk-Commander](./KocelMemeDesk-Commander/) | PAPER-only Commander-led Solana memecoin desk with PAPER-control live dashboard | `PAPER` / `LIVE_TRADING=LOCKED`; no wallet, signing, live orders or shipped ledger |
 
 ## Import shape
 

@@ -1,16 +1,17 @@
-"""Stage 5 read-only live dashboard for the shared KocelMemeDesk desk.
+"""Stage 5 live dashboard for the shared KocelMemeDesk desk.
 
-This module never places orders, never changes the paper ledger and never
-starts another engine. It exposes the existing Stage 1-4 SQLite ledger and
-Commander workflow through JSON and Server-Sent Events, then serves a static
-single-page command centre. The shared PaperEngine remains the only source of
-account, position and analytics figures.
+Reads come from the existing Stage 1-4 SQLite ledger and Commander workflow.
+The two deliberate PAPER controls (stop all positions and backend settings)
+run through the one shared PaperEngine and never place live orders or start a
+second engine. The shared PaperEngine remains the only source of account,
+position and analytics figures.
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
+import math
 import sqlite3
 import urllib.parse
 from datetime import datetime, timedelta, timezone
@@ -18,6 +19,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import FastAPI, Request
+from pydantic import BaseModel, ConfigDict
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -25,7 +27,7 @@ from . import LIVE_TRADING, MODE, STAGE
 from .commander import WORKFLOW
 from .config import Config
 from .engine import PaperEngine
-from .models import parse_iso
+from .models import iso, parse_iso, utcnow
 from .storage import Storage
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -58,6 +60,20 @@ OPPORTUNITY_LABELS = {
     "EXPIRED": "EXPIRED",
 }
 
+
+class SettingsUpdate(BaseModel):
+    """Only the user-editable desk settings; safety fields cannot be posted."""
+
+    starting_capital_usdt: Optional[float] = None
+    scan_interval_seconds: Optional[int] = None
+    score_threshold: Optional[int] = None
+    standard_position_usdt: Optional[float] = None
+    max_deployed_usdt: Optional[float] = None
+    reserve_usdt: Optional[float] = None
+
+    model_config = ConfigDict(extra="forbid")
+
+
 app = FastAPI(title="KocelMemeDesk Stage 5 Command Dashboard", docs_url=None, redoc_url=None)
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
@@ -82,6 +98,58 @@ def _num(value: Any, default: float = 0.0) -> float:
         return float(value)
     except (TypeError, ValueError):
         return default
+
+
+SETTING_RANGES = {
+    "scan_interval_seconds": (5, 3600),
+    "score_threshold": (1, 100),
+    "virtual_capital_usdt": (1.0, 1_000_000.0),
+    "standard_position_usdt": (0.01, 10_000.0),
+    "max_deployed_usdt": (0.01, 10_000.0),
+    "reserve_usdt": (0.0, 10_000.0),
+}
+SETTING_META_KEYS = {
+    "scan_interval_seconds": "config.scan_interval_seconds",
+    "score_threshold": "config.score_threshold",
+    "virtual_capital_usdt": "config.virtual_capital_usdt",
+    "standard_position_usdt": "config.standard_position_usdt",
+    "max_deployed_usdt": "config.max_deployed_usdt",
+    "reserve_usdt": "config.reserve_usdt",
+}
+
+
+def _validate_settings(
+    config: Config, current: Dict[str, Any], updates: Dict[str, Any]
+) -> Tuple[Dict[str, Any], Optional[str]]:
+    proposed = dict(current)
+    for key, raw in updates.items():
+        if key == "starting_capital_usdt":
+            value = _num(raw, -1.0)
+            if value <= 0 or not math.isfinite(value):
+                return {}, "Starting capital must be a positive number."
+            proposed["virtual_capital_usdt"] = value
+            continue
+        if key not in SETTING_RANGES:
+            return {}, f"Setting {key} is not editable here."
+        try:
+            value = float(raw)
+        except (TypeError, ValueError):
+            return {}, f"Setting {key} must be a number."
+        if not math.isfinite(value):
+            return {}, f"Setting {key} must be finite."
+        low, high = SETTING_RANGES[key]
+        if value < low or value > high:
+            label = key.replace("_", " ")
+            return {}, f"{label.title()} must be between {low} and {high}."
+        proposed[key] = int(value) if key in {"scan_interval_seconds", "score_threshold"} else value
+
+    if proposed["score_threshold"] < config.watch_score_floor:
+        return {}, f"Score eligibility cannot be below the watch floor ({config.watch_score_floor}/100)."
+    if proposed["standard_position_usdt"] > proposed["max_deployed_usdt"]:
+        return {}, "Standard position cannot exceed max deployed."
+    if proposed["max_deployed_usdt"] + proposed["reserve_usdt"] > proposed["virtual_capital_usdt"] + 1e-6:
+        return {}, "Max deployed plus reserve cannot exceed starting capital."
+    return proposed, None
 
 
 def _age_seconds(ts: Optional[str], now: Optional[datetime] = None) -> Optional[float]:
@@ -502,6 +570,13 @@ def build_snapshot() -> Dict[str, Any]:
             str(len(opportunities)),
             str(max((o.get("updated_at") or "" for o in opportunities), default="")),
             str(max((c.get("cycle") or 0 for c in cycles), default=0)),
+            "|".join(
+                str(getattr(config, key))
+                for key in (
+                    "scan_interval_seconds", "score_threshold", "virtual_capital_usdt",
+                    "standard_position_usdt", "max_deployed_usdt", "reserve_usdt",
+                )
+            ),
         ]
     )
 
@@ -558,6 +633,126 @@ async def snapshot() -> JSONResponse:
         return JSONResponse(payload, headers={"Cache-Control": "no-store"})
     except Exception as exc:  # pragma: no cover - surfaced to the UI as an error state
         return JSONResponse({"error": f"{type(exc).__name__}: {exc}"}, status_code=500)
+
+
+@app.get("/api/settings")
+async def get_settings() -> JSONResponse:
+    try:
+        config = Config.from_env(ROOT)
+        return JSONResponse(
+            {
+                "ok": True,
+                "settings": {
+                    "starting_capital_usdt": config.virtual_capital_usdt,
+                    "scan_interval_seconds": config.scan_interval_seconds,
+                    "score_threshold": config.score_threshold,
+                    "standard_position_usdt": config.standard_position_usdt,
+                    "max_deployed_usdt": config.max_deployed_usdt,
+                    "reserve_usdt": config.reserve_usdt,
+                },
+                "safety": {
+                    "mode": MODE,
+                    "live_trading": LIVE_TRADING,
+                    "paper_lock": True,
+                    "capital_change_requires_flat_desk": True,
+                },
+            },
+            headers={"Cache-Control": "no-store"},
+        )
+    except Exception as exc:  # pragma: no cover - surfaced to the UI
+        return JSONResponse({"ok": False, "reason": str(exc)}, status_code=500)
+
+
+@app.post("/api/settings")
+async def update_settings(payload: SettingsUpdate) -> JSONResponse:
+    def work() -> JSONResponse:
+        config = Config.from_env(ROOT)
+        engine = PaperEngine(config, Storage(config.db_path))
+        current = {
+            "scan_interval_seconds": config.scan_interval_seconds,
+            "score_threshold": config.score_threshold,
+            "virtual_capital_usdt": config.virtual_capital_usdt,
+            "standard_position_usdt": config.standard_position_usdt,
+            "max_deployed_usdt": config.max_deployed_usdt,
+            "reserve_usdt": config.reserve_usdt,
+        }
+        updates = payload.model_dump(exclude_none=True)
+        if not updates:
+            return JSONResponse({"ok": False, "reason": "No settings supplied."}, status_code=400)
+        proposed, error = _validate_settings(config, current, updates)
+        if error:
+            return JSONResponse({"ok": False, "reason": error}, status_code=400)
+
+        changing_capital = "starting_capital_usdt" in updates
+        if changing_capital:
+            state = engine.get_account_state()
+            if state["open_position_count"] or state.get("pending_entry_count", 0):
+                return JSONResponse(
+                    {
+                        "ok": False,
+                        "reason": "Stop all positions first; starting capital can only change on a flat desk.",
+                    },
+                    status_code=409,
+                )
+
+        def apply(conn: sqlite3.Connection) -> Dict[str, Any]:
+            changes: Dict[str, Any] = {}
+            for key, value in proposed.items():
+                meta_key = SETTING_META_KEYS[key]
+                if current.get(key) != value:
+                    changes[key] = {"from": current.get(key), "to": value}
+                conn.execute(
+                    "INSERT INTO meta(key,value,updated_at) VALUES(?,?,datetime('now')) "
+                    "ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at",
+                    (meta_key, str(value)),
+                )
+            if changing_capital:
+                conn.execute(
+                    "UPDATE paper_account SET initial_capital_usdt=?,updated_at=? WHERE id=1",
+                    (round(proposed["virtual_capital_usdt"], 6), iso(utcnow())),
+                )
+            fresh = engine._recompute_account(conn)
+            engine._event(
+                conn,
+                "INFO",
+                "Commander",
+                "BACKEND_SETTINGS_UPDATED",
+                "user updated backend desk settings through the dashboard",
+                {"changes": changes, "source": "dashboard", "paper_lock": True},
+            )
+            return {
+                "ok": True,
+                "settings": {
+                    "starting_capital_usdt": fresh["initial_capital_usdt"],
+                    "scan_interval_seconds": proposed["scan_interval_seconds"],
+                    "score_threshold": proposed["score_threshold"],
+                    "standard_position_usdt": proposed["standard_position_usdt"],
+                    "max_deployed_usdt": proposed["max_deployed_usdt"],
+                    "reserve_usdt": proposed["reserve_usdt"],
+                },
+                "account": fresh,
+            }
+
+        return JSONResponse(engine._run_tx(apply, recompute=False), headers={"Cache-Control": "no-store"})
+
+    try:
+        return await asyncio.to_thread(work)
+    except Exception as exc:  # pragma: no cover - surfaced to the UI
+        return JSONResponse({"ok": False, "reason": f"{type(exc).__name__}: {exc}"}, status_code=500)
+
+
+@app.post("/api/positions/stop-all")
+async def stop_all_positions() -> JSONResponse:
+    def work() -> JSONResponse:
+        config = Config.from_env(ROOT)
+        engine = PaperEngine(config, Storage(config.db_path))
+        result = engine.close_all_positions()
+        return JSONResponse(result, status_code=200 if result.get("ok") else 207)
+
+    try:
+        return await asyncio.to_thread(work)
+    except Exception as exc:  # pragma: no cover - surfaced to the UI
+        return JSONResponse({"ok": False, "reason": f"{type(exc).__name__}: {exc}"}, status_code=500)
 
 
 @app.get("/api/stream")

@@ -187,7 +187,9 @@
             <h2 class="section-title">Open Positions</h2>
             <p class="sub">Live marks and unrealised P/L come from the shared engine. Winning positions glow green; losing positions glow red.</p>
           </div>
+          <button id="stopPositions" class="action-btn danger" type="button">Stop all positions</button>
         </div>
+        <p class="status-note" id="stopStatus" role="status"></p>
         <article class="panel glass table-panel">
           <div class="table-scroll">
             <table id="positionTable">
@@ -247,16 +249,27 @@
       <section id="settings" class="section">
         <div class="section-head">
           <div>
-            <p class="eyebrow">READ-ONLY CONFIGURATION</p>
+            <p class="eyebrow">BACKEND CONTROLS</p>
             <h2 class="section-title">Settings</h2>
-            <p class="sub">The dashboard cannot change the trading account or unlock live trading.</p>
+            <p class="sub">Edits are saved to the shared backend and read by every agent. PAPER and LIVE LOCKED can never be changed here.</p>
           </div>
         </div>
         <div class="two-col">
           <article class="panel glass">
             <div class="panel-head"><h2>Virtual account</h2><span class="tag">BACKEND MANAGED</span></div>
-            <label class="field"><span>Starting capital for this account</span><input id="startingCapital" type="number" min="1" step="1" readonly /></label>
-            <p class="hint">The current shared account keeps its own starting capital. Resetting it would erase real paper history, so it is deliberately disabled here and must follow the backend's safe session rules.</p>
+            <label class="field"><span>Starting capital for this account</span><input id="startingCapital" type="number" min="1" step="1" /></label>
+            <label class="switch-row"><span>I understand this rebases virtual P/L and keeps trade history</span><input type="checkbox" id="capitalConfirm" /></label>
+            <p class="hint">Changing starting capital is a deliberate session action. It is only accepted when the desk is flat: stop all positions first. Trade history is never erased.</p>
+            <div class="settings-form">
+              <label class="field"><span>Scan interval (seconds)</span><input id="scanInterval" type="number" min="5" max="3600" step="1" /></label>
+              <label class="field"><span>Score eligibility (/100)</span><input id="scoreThreshold" type="number" min="1" max="100" step="1" /></label>
+              <label class="field"><span>Standard position (USDT)</span><input id="standardPosition" type="number" min="0.01" step="0.01" /></label>
+              <label class="field"><span>Max deployed (USDT)</span><input id="maxDeployed" type="number" min="0.01" step="0.01" /></label>
+              <label class="field"><span>Reserve (USDT)</span><input id="reserve" type="number" min="0" step="0.01" /></label>
+            </div>
+            <button id="saveSettings" class="action-btn primary" type="button">Save backend settings</button>
+            <p class="status-note" id="settingsStatus" role="status"></p>
+            <p class="hint">Max deployed plus reserve cannot exceed starting capital. The Automations Tab schedule is separate from the backend scan interval.</p>
             <div class="settings-grid" id="settingsGrid"></div>
           </article>
           <article class="panel glass">

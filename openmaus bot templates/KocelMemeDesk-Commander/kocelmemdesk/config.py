@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import math
 import os
+import sqlite3
+import urllib.parse
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, ClassVar, Dict
@@ -80,10 +83,10 @@ class Config:
     signal_cooldown_seconds: int = 300
     signal_expiry_seconds: int = 300
 
-    # Analyst / Risk. Stage 4 lowers eligibility to the user's requested 60/100.
-    # 60 makes a candidate eligible for review; it never authorizes a trade.
+    # Analyst / Risk. 70/100 makes a candidate eligible for review only;
+    # it never authorizes a trade. Scores 60-69 are flagged but rejected.
     trading_style: str = "ACTIVE_AGGRESSIVE"
-    score_threshold: int = 60
+    score_threshold: int = 70
     watch_score_floor: int = 55
     max_chase_change_pct: float = 15.0
     virtual_capital_usdt: float = 100.0
@@ -152,6 +155,47 @@ class Config:
         "KMD_MAX_SIGNALS_PER_CYCLE": "max_signals_per_cycle",
     }
 
+    # User-editable desk settings are persisted in the shared database's meta
+    # table so the dashboard, CLI, loop and every agent read identical values.
+    # Environment variables remain the bootstrap defaults; saved UI values win.
+    _DB_SETTING_TYPES: ClassVar[Dict[str, str]] = {
+        "scan_interval_seconds": "int",
+        "score_threshold": "int",
+        "virtual_capital_usdt": "float",
+        "standard_position_usdt": "float",
+        "max_deployed_usdt": "float",
+        "reserve_usdt": "float",
+    }
+
+    @classmethod
+    def _apply_db_overrides(cls, db_path: str, data: Dict[str, Any]) -> None:
+        path = Path(db_path).resolve()
+        if not path.exists():
+            return
+        uri = "file:" + urllib.parse.quote(path.as_posix(), safe="/:") + "?mode=ro"
+        try:
+            conn = sqlite3.connect(uri, uri=True, timeout=2)
+            try:
+                rows = conn.execute(
+                    "SELECT key,value FROM meta WHERE key LIKE 'config.%'"
+                ).fetchall()
+            finally:
+                conn.close()
+        except sqlite3.Error:
+            return
+        for key, raw in rows:
+            field_name = str(key or "").removeprefix("config.")
+            kind = cls._DB_SETTING_TYPES.get(field_name)
+            if kind is None or raw is None or raw == "":
+                continue
+            try:
+                value: Any = int(str(raw)) if kind == "int" else float(str(raw))
+            except (TypeError, ValueError):
+                continue
+            if isinstance(value, float) and not math.isfinite(value):
+                continue
+            data[field_name] = value
+
     @classmethod
     def from_env(cls, base_dir: str | os.PathLike[str] | None = None) -> "Config":
         root = Path(base_dir) if base_dir else Path.cwd()
@@ -175,6 +219,7 @@ class Config:
             data["emergency_close_on_hard_limit"] = emergency.strip().lower() in {
                 "1", "true", "yes", "on"
             }
+        cls._apply_db_overrides(str(data["db_path"]), data)
         return cls(**data)
 
     def as_dict(self) -> Dict[str, Any]:

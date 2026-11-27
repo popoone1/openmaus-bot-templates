@@ -28,6 +28,6 @@ The mode and live_trading fields in the command output are the safety check: if 
 Report one short line only: cycle, PAPER/LOCKED, screened, analyst verdicts, risk verdicts, entries_opened (or 'no trade - all rejected'), open positions and equity.
 ```
 
-Do not add a separate Scanner automation. A separate Scanner routine bypasses the Commander handoff chain and is deliberately left disabled. The `stage4-once` command is the only cycle authority; the dashboard is read-only and reports what the shared ledger actually contains.
+Do not add a separate Scanner automation. A separate Scanner routine bypasses the Commander handoff chain and is deliberately left disabled. The `stage4-once` command is the only cycle authority; the dashboard reports what the shared ledger actually contains and exposes only PAPER-only controls.
 
 The dashboard shows `NO TRADE · all bots rejected` when the cycle's `entries_opened` is zero. Historical closed trades remain in Trade History because they are real ledger records, but no new trade is invented or displayed as current when every bot rejects.

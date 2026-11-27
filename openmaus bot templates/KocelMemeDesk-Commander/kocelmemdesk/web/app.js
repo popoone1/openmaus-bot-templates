@@ -8,6 +8,9 @@ const state = {
   reduce: localStorage.getItem('kmd.reduce') === '1',
   compact: localStorage.getItem('kmd.compact') === '1',
   connection: 'connecting',
+  settingsDirty: false,
+  settingsBusy: false,
+  stopBusy: false,
 };
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
@@ -54,7 +57,7 @@ function setConnection(kind, label) {
       <b>Stream:</b> ${esc(kind === 'online' ? 'connected · Server-Sent Events' : kind === 'offline' ? 'reconnecting' : 'connecting')}<br />
       <b>Endpoints:</b> <code>/api/snapshot</code>, <code>/api/stream</code><br />
       <b>Account source:</b> shared PaperEngine + <code>data/kocelmemdesk.db</code><br />
-      <b>Trade authority:</b> none · dashboard is read-only`;
+      <b>Trade authority:</b> PAPER controls only · no live orders`;
   }
 }
 
@@ -172,7 +175,7 @@ function renderOverview(data) {
     <span class="mini-pill">Standard size <b>${usd(data.runtime?.standard_position_usdt, 2)}</b></span>
     <span class="mini-pill">Operational limit <b>${usd(dailyLimit, 2)}</b></span>
     <span class="mini-pill">Hard limit <b>${usd(hardLimit, 2)}</b></span>
-    <span class="mini-pill">Score eligibility <b>${data.runtime?.score_threshold ?? 60}/100</b></span>
+    <span class="mini-pill">Score eligibility <b>${data.runtime?.score_threshold ?? 70}/100</b></span>
     <span class="mini-pill">Averaging down <b>DISABLED</b></span>`;
 
   const health = data.health || {};
@@ -510,15 +513,127 @@ function renderActivity(data) {
   `).join('') || '<div class="empty-state">No matching activity.</div>';
 }
 
+const SETTING_INPUTS = ['#startingCapital', '#scanInterval', '#scoreThreshold', '#standardPosition', '#maxDeployed', '#reserve'];
+
+function setStatus(selector, message, tone = '') {
+  const el = $(selector);
+  if (!el) return;
+  el.textContent = message || '';
+  el.className = `status-note${tone ? ` ${tone}` : ''}`;
+}
+
+function setupControls() {
+  SETTING_INPUTS.forEach((selector) => {
+    $(selector)?.addEventListener('input', () => { state.settingsDirty = true; });
+  });
+  $('#capitalConfirm')?.addEventListener('change', () => { state.settingsDirty = true; });
+  $('#saveSettings')?.addEventListener('click', saveBackendSettings);
+  $('#stopPositions')?.addEventListener('click', stopAllPositions);
+}
+
+async function saveBackendSettings() {
+  if (state.settingsBusy) return;
+  const fields = {
+    starting_capital_usdt: $('#startingCapital'),
+    scan_interval_seconds: $('#scanInterval'),
+    score_threshold: $('#scoreThreshold'),
+    standard_position_usdt: $('#standardPosition'),
+    max_deployed_usdt: $('#maxDeployed'),
+    reserve_usdt: $('#reserve'),
+  };
+  const payload = {};
+  for (const [key, element] of Object.entries(fields)) {
+    const value = Number(element?.value);
+    if (!Number.isFinite(value)) {
+      setStatus('#settingsStatus', `${key.replaceAll('_', ' ')} must be a number.`, 'bad');
+      return;
+    }
+    payload[key] = value;
+  }
+  const current = Number(state.data?.account?.initial_capital_usdt ?? 100);
+  if (Math.abs(payload.starting_capital_usdt - current) > 1e-6 && !$('#capitalConfirm')?.checked) {
+    setStatus('#settingsStatus', 'Tick the starting-capital confirmation before rebasing it.', 'bad');
+    return;
+  }
+
+  const button = $('#saveSettings');
+  state.settingsBusy = true;
+  if (button) button.disabled = true;
+  setStatus('#settingsStatus', 'Saving to the shared backend…');
+  try {
+    const response = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const result = await response.json();
+    if (!response.ok || !result.ok) throw new Error(result.reason || `HTTP ${response.status}`);
+    state.settingsDirty = false;
+    if ($('#capitalConfirm')) $('#capitalConfirm').checked = false;
+    setStatus('#settingsStatus', 'Saved. The desk and every cycle now use these values.', 'ok');
+    applySnapshot(await fetchSnapshot());
+  } catch (error) {
+    setStatus('#settingsStatus', error.message || 'Save failed.', 'bad');
+  } finally {
+    state.settingsBusy = false;
+    if (button) button.disabled = false;
+  }
+}
+
+async function stopAllPositions() {
+  if (state.stopBusy) return;
+  const open = (state.data?.positions || []).filter((p) => p.status === 'OPEN');
+  if (!open.length) {
+    setStatus('#stopStatus', 'No open paper positions to stop.', 'ok');
+    return;
+  }
+  if (!window.confirm(`Stop and close all ${open.length} open paper position(s)?`)) return;
+
+  const button = $('#stopPositions');
+  state.stopBusy = true;
+  if (button) button.disabled = true;
+  setStatus('#stopStatus', 'Closing open paper positions through the shared engine…');
+  try {
+    const response = await fetch('/api/positions/stop-all', { method: 'POST' });
+    const result = await response.json();
+    if (!response.ok && !result.results) throw new Error(result.reason || `HTTP ${response.status}`);
+    if (result.ok) {
+      setStatus('#stopStatus', `Closed ${result.closed}/${result.requested} paper position(s).`, 'ok');
+    } else {
+      const firstFailure = (result.results || []).find((item) => !item.ok);
+      setStatus('#stopStatus', `Closed ${result.closed}/${result.requested}; ${firstFailure?.reason || 'some positions need fresh prices'}.`, 'bad');
+    }
+    applySnapshot(await fetchSnapshot());
+  } catch (error) {
+    setStatus('#stopStatus', error.message || 'Stop-all failed.', 'bad');
+  } finally {
+    state.stopBusy = false;
+    if (button) button.disabled = false;
+  }
+}
+
 function renderSettings(data) {
   const runtime = data.runtime || {};
-  $('#startingCapital').value = data.account?.initial_capital_usdt ?? 100;
+  if (!state.settingsDirty) {
+    const values = {
+      '#startingCapital': data.account?.initial_capital_usdt ?? runtime.virtual_capital_usdt ?? 100,
+      '#scanInterval': runtime.scan_interval_seconds ?? 60,
+      '#scoreThreshold': runtime.score_threshold ?? 70,
+      '#standardPosition': runtime.standard_position_usdt ?? 5,
+      '#maxDeployed': runtime.max_deployed_usdt ?? 50,
+      '#reserve': runtime.reserve_usdt ?? 50,
+    };
+    Object.entries(values).forEach(([selector, value]) => {
+      const element = $(selector);
+      if (element) element.value = value;
+    });
+  }
   const items = [
     ['Chain', 'Solana'],
     ['Mode', String(runtime.mode || 'PAPER')],
     ['Live trading', String(runtime.live_trading || 'LOCKED')],
     ['Scan interval', `${runtime.scan_interval_seconds ?? 60}s`],
-    ['Score eligibility', `${runtime.score_threshold ?? 60}/100`],
+    ['Score eligibility', `${runtime.score_threshold ?? 70}/100`],
     ['Standard position', usd(runtime.standard_position_usdt)],
     ['Max deployed', usd(runtime.max_deployed_usdt)],
     ['Reserve', usd(runtime.reserve_usdt)],
@@ -624,6 +739,7 @@ async function fetchSnapshot() {
 async function boot() {
   setupNav();
   setupPreferences();
+  setupControls();
   setConnection('connecting', 'CONNECTING');
   try {
     applySnapshot(await fetchSnapshot(), true);

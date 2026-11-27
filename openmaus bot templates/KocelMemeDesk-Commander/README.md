@@ -15,7 +15,7 @@ history are included.
 - Keeps Commander as the single coordinator; specialists never message each other.
 - Keeps the Risk Manager veto final; Commander cannot override a rejection.
 - Uses one shared `PaperEngine` and one shared SQLite database for all money state.
-- Serves a read-only live dashboard on port 8765 with SSE and JSON snapshot.
+- Serves a PAPER-control live dashboard on port 8765 with SSE and JSON snapshot.
 - Starts with a fresh 100 USDT virtual account; no positions or trades are shipped.
 
 ## Operating limits baked into the code
@@ -95,7 +95,7 @@ openmaus bot templates/
 
 ## Safe operation
 
-- The dashboard is read-only: only GET routes; it cannot place, close or edit trades.
+- The dashboard exposes only deliberate PAPER controls: stop all open positions and backend desk settings. It cannot place live orders, unlock live trading or edit trade history.
 - The shared database is the single source of truth; refreshing the dashboard never
   resets the account.
 - Changing starting capital must be a deliberate backend/session action, never a

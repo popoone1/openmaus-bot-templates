@@ -1,6 +1,6 @@
 ---
 name: kocelmemdesk-commander
-description: "Run or inspect the KocelMemeDesk PAPER trading desk: Commander-led Scannerâ†’Analystâ†’Riskâ†’Trader cycles, shared PaperEngine ledger, and the read-only live dashboard. Use for KocelMemeDesk, Solana memecoin paper desk, Stage 4/5 cycles, or dashboard questions."
+description: "Run or inspect the KocelMemeDesk PAPER trading desk: Commander-led Scannerâ†’Analystâ†’Riskâ†’Trader cycles, shared PaperEngine ledger, and the PAPER-control live dashboard. Use for KocelMemeDesk, Solana memecoin paper desk, Stage 4/5 cycles, or dashboard questions."
 ---
 
 # KocelMemeDesk Commander skill
@@ -12,7 +12,7 @@ a second engine, database, ledger, config or live path.
 
 - Verify `PAPER`, `LIVE_TRADING=LOCKED` and `paper_lock=true` before any run.
 - Never add a wallet, signing, live order route or live trading control.
-- The dashboard is read-only; it must never change the account or trade state.
+- The dashboard has only PAPER controls; it must never place live orders, unlock live trading or overwrite trade history.
 - Risk veto is final. A 70/100 score is eligibility only, never trade authority.
 
 ## Commands

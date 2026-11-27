@@ -19,7 +19,7 @@ py -m kocelmemdesk loop                 # continuous 60-second Stage 4 Commander
 py -m uvicorn kocelmemdesk.dashboard:app --host 0.0.0.0 --port 8765
 ```
 
-The Stage 5 dashboard is read-only and serves on
+The Stage 5 dashboard is PAPER-control-only and serves on
 `http://127.0.0.1:8765/` and the LAN IPv4 address shown by `ipconfig` on the
 host. Recheck `ipconfig` if the network changes. It does not start another
 engine, change the account, reset the paper ledger or expose any trade control.
@@ -106,7 +106,7 @@ capital, and counts pending reservations toward the position/deployment caps.
 | Reserve | 50 USDT |
 | Max risk per trade | 0.50 USDT |
 | Scan interval | 60 seconds |
-| Entry score eligibility | 60 / 100 (eligibility only, not approval) |
+| Entry score eligibility | 70 / 100 (eligibility only, not approval) |
 | Minimum token age | 3 minutes |
 | Maximum token age | 24 hours |
 | Minimum liquidity | 15,000 USDT |

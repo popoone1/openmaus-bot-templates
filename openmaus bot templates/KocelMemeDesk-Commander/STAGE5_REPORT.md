@@ -1,6 +1,6 @@
 # KocelMemeDesk Stage 5 — Read-only Live Dashboard Report
 
-**PAPER ONLY. `LIVE_TRADING=LOCKED`. NO TRADE CONTROLS. PROFIT IS NOT GUARANTEED.**
+**PAPER ONLY. `LIVE_TRADING=LOCKED`. PAPER-ONLY CONTROLS. PROFIT IS NOT GUARANTEED.**
 
 Effective: 2026-11-27 UTC.
 
@@ -46,7 +46,7 @@ distinct views:
    activity/response time.
 7. **Activity Logs** — Commander messages, decisions, engine events and system
    logs from shared storage, with type/search filters.
-8. **Settings** — read-only virtual capital and PAPER/LOCKED limits, plus local
+8. **Settings** — backend-editable desk limits and PAPER/LOCKED safety state, plus local
    sound/motion/compactness preferences.
 
 ## 4. All five agents connected
@@ -69,10 +69,10 @@ COMMANDER → SCANNER → COMMANDER → ANALYST → COMMANDER → RISK MANAGER �
 | `GET /static/{path}` | CSS/JS assets | none |
 | `GET /api/snapshot` | Full read-only desk snapshot | none |
 | `GET /api/stream` | SSE `snapshot` events and keepalives | none |
+| `POST /api/settings` | Persist user-editable desk settings in the shared backend | PAPER settings only; no safety fields |
+| `POST /api/positions/stop-all` | Close all open paper positions through the shared PaperEngine | PAPER position closes only |
 
-Database reads use a SQLite `mode=ro` URI. No POST/PUT/PATCH/DELETE endpoint
-exists; no route can call `PaperEngine.open_position`, `close_position`, reset
-the account or unlock live trading.
+Snapshot reads use a SQLite `mode=ro` URI. The two POST routes call the shared `PaperEngine` for deliberate PAPER-only actions: stop-all closes open paper positions and settings persist shared backend values. No route calls `PaperEngine.open_position`, resets trade history or unlocks live trading.
 
 ## 6. Ledger-sourced balance and P/L
 
@@ -156,7 +156,7 @@ mobile:  innerWidth 390,  scrollWidth 390,  sidebar row,    KPI 2 columns,
 - Static UI has no order form, buy/sell button, reset button, account editor or
   live toggle; the only controls are navigation, filters, local display
   preferences, mute and toast dismissal.
-- Backend route review shows only `GET` handlers; SQLite is opened read-only.
+- Backend route review shows read-only `GET` handlers plus two explicit PAPER-only POST controls; snapshot reads open SQLite read-only.
 - No dashboard code imports `stage3.execute_approved_signals` or calls
   `PaperEngine.open_position`/`close_position`.
 

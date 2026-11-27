@@ -877,6 +877,7 @@ class PaperEngine:
         exit_type: str = "MANUAL",
         reason: Optional[str] = None,
         allow_during_shutdown: bool = False,
+        allow_stale: bool = False,
     ) -> Dict[str, Any]:
         state = self.get_account_state()
         if state["emergency_shutdown"] and not allow_during_shutdown:
@@ -897,21 +898,32 @@ class PaperEngine:
         snapshot = market or self.storage.latest_snapshot(position["mint"])
         observed = parse_iso((snapshot or {}).get("observed_at"))
         age = int((utcnow() - observed).total_seconds()) if observed else None
-        if snapshot is None or observed is None or age is None or age < -5 or age > self.config.stale_position_data_seconds:
-            def stale(conn: sqlite3.Connection) -> Dict[str, Any]:
-                conn.execute(
-                    "UPDATE paper_positions SET data_stale=1,updated_at=? WHERE position_id=?",
-                    (iso(utcnow()), position_id),
-                )
-                self._event(
-                    conn, "WARN", "PaperEngine", "STALE_POSITION_DATA",
-                    "exit deferred; fresh market data unavailable, no price fabricated",
-                    {"position_id": position_id, "mint": position["mint"], "age_seconds": age},
-                    trade_id=position["trade_id"], position_id=position_id,
-                )
-                return {"ok": False, "reason": "stale market data; exit deferred"}
+        stale_data = (
+            snapshot is None or observed is None or age is None
+            or age < -5 or age > self.config.stale_position_data_seconds
+        )
+        if stale_data:
+            # A deliberate manual stop may use the last observed price. It is
+            # never fabricated or refreshed by assumption; the age is recorded.
+            manual_stale_ok = (
+                allow_stale and snapshot is not None and observed is not None
+                and age is not None and age >= 0
+            )
+            if not manual_stale_ok:
+                def stale(conn: sqlite3.Connection) -> Dict[str, Any]:
+                    conn.execute(
+                        "UPDATE paper_positions SET data_stale=1,updated_at=? WHERE position_id=?",
+                        (iso(utcnow()), position_id),
+                    )
+                    self._event(
+                        conn, "WARN", "PaperEngine", "STALE_POSITION_DATA",
+                        "exit deferred; fresh market data unavailable, no price fabricated",
+                        {"position_id": position_id, "mint": position["mint"], "age_seconds": age},
+                        trade_id=position["trade_id"], position_id=position_id,
+                    )
+                    return {"ok": False, "reason": "stale market data; exit deferred"}
 
-            return self._run_tx(stale)
+                return self._run_tx(stale)
 
         simulation = self._simulate_fill(snapshot, {}, "sell")
         if not simulation["ok"]:
@@ -1004,6 +1016,99 @@ class PaperEngine:
         if not allow_during_shutdown:
             self._enforce_hard_shutdown()
         return result
+
+    def close_all_positions(self, reason: str = "USER_STOP_ALL") -> Dict[str, Any]:
+        """Deliberate user stop: close every open paper position through the shared engine.
+
+        Fresh quotes are used when available. If the last observation is older
+        than the monitor's freshness window, it is still used for a manual stop,
+        with the age recorded in the exit reason. No exit price is invented.
+        """
+        results: List[Dict[str, Any]] = []
+        for position in self.get_open_positions():
+            snapshot = self.storage.latest_snapshot(position["mint"])
+            observed = parse_iso((snapshot or {}).get("observed_at"))
+            age = int((utcnow() - observed).total_seconds()) if observed else None
+            if snapshot is None or observed is None or age is None or age < 0:
+                results.append({
+                    "ok": False,
+                    "position_id": position["position_id"],
+                    "mint": position["mint"],
+                    "reason": "no trustworthy observed price; position left open",
+                })
+                continue
+            close_reason = reason
+            if age > self.config.stale_position_data_seconds:
+                close_reason = f"{reason}; using last observed price ({age}s old)"
+            result = self.close_position(
+                position["position_id"],
+                market=snapshot,
+                exit_type="MANUAL_STOP_ALL",
+                reason=close_reason,
+                allow_during_shutdown=True,
+                allow_stale=True,
+            )
+            results.append({"position_id": position["position_id"], "mint": position["mint"], **result})
+
+        def record(conn: sqlite3.Connection) -> Dict[str, Any]:
+            closed = sum(1 for item in results if item.get("ok"))
+            failed = len(results) - closed
+            self._event(
+                conn,
+                "INFO" if failed == 0 else "WARN",
+                "Commander",
+                "MANUAL_STOP_ALL",
+                f"user stop-all applied to {closed} paper position(s)",
+                {"closed": closed, "failed": failed, "reason": reason, "results": results},
+            )
+            return {
+                "ok": failed == 0,
+                "requested": len(results),
+                "closed": closed,
+                "failed": failed,
+                "results": results,
+                "account": self._recompute_account(conn),
+            }
+
+        return self._run_tx(record, recompute=False)
+
+    def set_starting_capital(self, amount: float, reason: str = "USER_SETTINGS") -> Dict[str, Any]:
+        """Rebase virtual starting capital without deleting trade history.
+
+        Only allowed on a flat desk: no open positions and no pending entries.
+        """
+        try:
+            value = float(amount)
+        except (TypeError, ValueError):
+            return {"ok": False, "reason": "starting capital must be a number"}
+        if not math.isfinite(value) or value <= 0:
+            return {"ok": False, "reason": "starting capital must be positive"}
+
+        state = self.get_account_state()
+        if state["open_position_count"] or state.get("pending_entry_count", 0):
+            return {
+                "ok": False,
+                "reason": "starting capital can only change when the desk is flat; stop all positions first",
+            }
+        previous = float(state["initial_capital_usdt"])
+
+        def work(conn: sqlite3.Connection) -> Dict[str, Any]:
+            conn.execute(
+                "UPDATE paper_account SET initial_capital_usdt=?,updated_at=? WHERE id=1",
+                (round(value, 6), iso(utcnow())),
+            )
+            fresh = self._recompute_account(conn)
+            self._event(
+                conn,
+                "INFO",
+                "Commander",
+                "STARTING_CAPITAL_UPDATED",
+                "virtual starting capital rebased by user; trade history preserved",
+                {"from_usdt": previous, "to_usdt": round(value, 6), "reason": reason},
+            )
+            return {"ok": True, "account": fresh}
+
+        return self._run_tx(work, recompute=False)
 
     def update_position(self, position_id: str, updates: Dict[str, Any]) -> Dict[str, Any]:
         """Controlled position update. Only shared-engine fields are accepted."""

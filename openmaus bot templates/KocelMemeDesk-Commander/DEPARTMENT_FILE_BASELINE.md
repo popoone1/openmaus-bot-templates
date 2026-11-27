@@ -52,7 +52,7 @@ Shared skills root:
 20. `STAGE3_REPORT.md` â€” Stage 3 completion report and PAPER/LOCKED declaration
 21. `STAGE4_REPORT.md` â€” Stage 4 completion report and PAPER/LOCKED declaration
 
-### Stage 5 read-only dashboard (authoritative for monitoring only)
+### Stage 5 PAPER-control dashboard (authoritative for monitoring and controls)
 
 22. `kocelmemdesk/dashboard.py` â€” read-only FastAPI JSON/SSE snapshot host; no
     engine, ledger, config or live-trading authority
@@ -111,7 +111,7 @@ Logs:
 - Every structured message carries cycle ID, token address/symbol, agent, task,
   findings, decision, relevant market data, timestamp, next requested action and
   status; the full history is preserved in `workflow_messages`.
-- Stage 5 is a read-only monitor on port 8765. It must never start another
+- Stage 5 is a PAPER-control monitor on port 8765. It must never start another
   engine, change the account/ledger/config, reset the account, unlock live trading
   or expose an order control. All displayed figures come from the shared
   `PaperEngine`, DB and message trail; the browser never computes balances.
@@ -151,7 +151,7 @@ Logs:
 - Commander: use `commander.py` against the shared files/logs/database, reconcile
   engine state, enforce the exact handoff chain, preserve the message trail and
   prevent any live-trading path.
-- All bots: treat `kocelmemdesk/dashboard.py` and `kocelmemdesk/web/` as read-only
+- All bots: treat `kocelmemdesk/dashboard.py` and `kocelmemdesk/web/` as authoritative Stage 5 code; never add live trading
   monitoring only. Never add a write endpoint, trade button, account reset or
   live toggle to the dashboard, and never point it at a second database.
 

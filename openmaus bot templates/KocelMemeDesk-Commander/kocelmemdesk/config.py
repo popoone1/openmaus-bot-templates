@@ -31,6 +31,9 @@ class Config:
     retry_backoff_seconds: float = 0.35
     min_request_interval_seconds: float = 0.12
     max_source_records: int = 180
+    # Source health is judged only from observations seen in this window so a
+    # retired endpoint cannot keep a healthy group marked DEGRADED forever.
+    source_freshness_seconds: int = 300
 
     # Discovery
     dex_boost_top_url: str = "https://api.dexscreener.com/token-boosts/top/v1"
@@ -41,15 +44,16 @@ class Config:
     dex_token_batch_size: int = 30
     dex_search_terms: tuple[str, ...] = ("pump", "memecoin", "solana new")
 
-    # Pump.fun official endpoints are attempted but are not required. Failures
-    # are recorded and the DexScreener pumpswap proxy fallback is used.
+    # Pump.fun official endpoints. Both are live /coins views with different
+    # sorts: newest launches and most recently traded coins. The old
+    # /coins/latest path returned 404 and is no longer queried.
     pump_fun_urls: tuple[str, ...] = (
-        "https://frontend-api-v3.pump.fun/coins",
-        "https://frontend-api-v3.pump.fun/coins/latest",
+        "https://frontend-api-v3.pump.fun/coins?sort=created_timestamp",
+        "https://frontend-api-v3.pump.fun/coins?sort=last_trade_timestamp",
     )
     pump_fun_timeout_seconds: float = 4.0
     pump_fun_params: Dict[str, Any] = field(
-        default_factory=lambda: {"limit": 50, "sort": "created_timestamp", "order": "desc"}
+        default_factory=lambda: {"limit": 50, "order": "desc"}
     )
 
     # Jupiter execution reference (quote only, never transaction submission)
@@ -58,22 +62,22 @@ class Config:
     sol_mint: str = "So11111111111111111111111111111111111111112"
     quote_notional_usdc: float = 5.0
     slippage_bps: int = 100
-    max_jupiter_checks_per_cycle: int = 8
+    max_jupiter_checks_per_cycle: int = 15
 
     # Solana RPC for on-chain mint authority checks
     solana_rpc_urls: tuple[str, ...] = ("https://api.mainnet-beta.solana.com",)
-    max_rpc_checks_per_cycle: int = 8
+    max_rpc_checks_per_cycle: int = 15
 
     # Screening thresholds
-    min_age_seconds: int = 180
-    max_age_seconds: int = 86_400
-    min_liquidity_usd: float = 15_000.0
-    min_volume_m5_usd: float = 5_000.0
-    min_buyers_m5: int = 3
+    min_age_seconds: int = 60
+    max_age_seconds: int = 172_800
+    min_liquidity_usd: float = 10_000.0
+    min_volume_m5_usd: float = 2_000.0
+    min_buyers_m5: int = 2
     max_data_age_seconds: int = 120
     max_watchlist_size: int = 50
     max_signals_per_cycle: int = 20
-    signal_cooldown_seconds: int = 900
+    signal_cooldown_seconds: int = 300
     signal_expiry_seconds: int = 300
 
     # Analyst / Risk. Stage 4 lowers eligibility to the user's requested 60/100.
@@ -81,7 +85,7 @@ class Config:
     trading_style: str = "ACTIVE_AGGRESSIVE"
     score_threshold: int = 60
     watch_score_floor: int = 55
-    max_chase_change_pct: float = 25.0
+    max_chase_change_pct: float = 15.0
     virtual_capital_usdt: float = 100.0
     standard_position_usdt: float = 5.0
     max_deployed_usdt: float = 50.0
@@ -104,17 +108,19 @@ class Config:
     simulated_partial_fill_rate: float = 0.0
     simulated_partial_fill_fraction: float = 0.60
     max_entries_per_cycle: int = 5
-    profit_quick_pct: float = 0.02
+    # Small-profit mode: targets stay above modeled round-trip costs but close
+    # quickly instead of waiting for large memecoin moves.
+    profit_quick_pct: float = 0.03
     profit_standard_pct: float = 0.035
-    profit_strong_pct: float = 0.06
+    profit_strong_pct: float = 0.045
     profit_strong_m5_threshold_pct: float = 8.0
-    trailing_activation_pct: float = 0.03
-    trailing_distance_pct: float = 0.012
-    trailing_tighten_distance_pct: float = 0.006
-    time_exit_minutes: int = 20
+    trailing_activation_pct: float = 0.015
+    trailing_distance_pct: float = 0.006
+    trailing_tighten_distance_pct: float = 0.003
+    time_exit_minutes: int = 10
     stale_position_data_seconds: int = 180
     # A fresh setup after a completed trade may re-enter sooner in Stage 4.
-    reentry_cooldown_seconds: int = 300
+    reentry_cooldown_seconds: int = 180
     liquidity_deterioration_factor: float = 0.5
     momentum_deterioration_pct: float = -5.0
     emergency_close_on_hard_limit: bool = True

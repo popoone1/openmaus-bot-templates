@@ -82,20 +82,23 @@ def risk_review(
         }
 
     change = abs(snapshot.change_m5_pct or 0.0)
+    # Small-profit mode: tight stops and near-term targets. The desk aims for
+    # repeatable small net gains instead of large volatile memecoin swings.
     if change > 15.0:
-        stop_pct = 0.06
+        stop_pct = 0.018
     elif change > 8.0:
-        stop_pct = 0.05
+        stop_pct = 0.015
     else:
-        stop_pct = 0.04
+        stop_pct = 0.012
     if snapshot.liquidity_usd and snapshot.liquidity_usd < 100_000:
-        stop_pct = min(stop_pct, 0.03)
+        stop_pct = min(stop_pct, 0.012)
         conditions.append("stop tightened for thinner liquidity")
     max_size_by_risk = config.max_risk_per_trade_usdt / stop_pct
     if size > max_size_by_risk:
         size = max(1.0, float(int(max_size_by_risk)))
         conditions.append("size reduced to respect 0.50 USDT max trade risk")
-    target_pct = round(min(0.08, max(0.03, stop_pct * 1.8)), 4)
+    target_pct = round(min(0.045, max(0.03, stop_pct * 2.2)), 4)
+    conditions.append("small-profit target; modeled round-trip costs reserved")
 
     conditions.extend(
         [

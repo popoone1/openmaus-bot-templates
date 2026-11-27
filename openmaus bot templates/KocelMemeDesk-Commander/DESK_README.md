@@ -1,8 +1,8 @@
-# KocelMemeDesk — Stage 4 Commander-Coordinated PAPER Desk
+# KocelMemeDesk â€” Stage 4 Commander-Coordinated PAPER Desk
 
 **PAPER ONLY. LIVE TRADING IS LOCKED/DISABLED. PROFIT IS NOT GUARANTEED.**
 
-Stage 4 makes Commander the single central coordinator over the Stage 1–3
+Stage 4 makes Commander the single central coordinator over the Stage 1â€“3
 system. Stage 1 agents/skills, Stage 2 market intelligence, the single SQLite
 database, the shared configuration, the Jupiter quote/routing reference, the one
 `PaperEngine`, all scripts and all infrastructure are reused. There is no second
@@ -32,8 +32,8 @@ database is the existing SQLite file at `data/kocelmemdesk.db`.
 ## Exact Stage 4 handoff workflow
 
 ```text
-COMMANDER → SCANNER → COMMANDER → ANALYST → COMMANDER → RISK MANAGER
-          → COMMANDER → TRADER → COMMANDER
+COMMANDER â†’ SCANNER â†’ COMMANDER â†’ ANALYST â†’ COMMANDER â†’ RISK MANAGER
+          â†’ COMMANDER â†’ TRADER â†’ COMMANDER
 ```
 
 Commander alone issues each instruction, inspects the response, forwards the
@@ -55,23 +55,23 @@ validated shared state; no safety gate is relaxed during recovery.
 
 ## Authoritative shared files
 
-- `kocelmemdesk/config.py` — PAPER/LOCKED configuration and frozen risk limits
-- `kocelmemdesk/models.py` — normalized records, signals, envelopes, agent messages
-- `kocelmemdesk/normalize.py` — DexScreener and Pump.fun normalization
-- `kocelmemdesk/sources.py` — API clients, Jupiter reference, retries and failures
-- `kocelmemdesk/screen.py` — screening rules and conservative slippage model
-- `kocelmemdesk/analyst.py` — 100-point scoring and do-not-chase rules
-- `kocelmemdesk/risk.py` — final veto, sizing, stops and exposure checks
-- `kocelmemdesk/storage.py` — one SQLite schema, shared queue and message trail
-- `kocelmemdesk/engine.py` — shared PAPER account, ledger, positions and simulator
-- `kocelmemdesk/analytics.py` — realized/unrealized performance from the shared ledger
-- `kocelmemdesk/pipeline.py` — strict, Commander-addressable Stage 2 stages
-- `kocelmemdesk/stage3.py` — single Trader handoff and shared cycle
-- `kocelmemdesk/commander.py` — Stage 4 central coordinator and workflow ledger
-- `kocelmemdesk/cli.py` — operational commands
-- `tests/test_stage2.py`, `tests/test_stage3.py`, `tests/test_stage4.py` — verification suites
-- `DEPARTMENT_FILE_BASELINE.md` — standing bot instruction
-- `STAGE2_REPORT.md`, `STAGE3_REPORT.md`, `STAGE4_REPORT.md` — stage completion records
+- `kocelmemdesk/config.py` â€” PAPER/LOCKED configuration and frozen risk limits
+- `kocelmemdesk/models.py` â€” normalized records, signals, envelopes, agent messages
+- `kocelmemdesk/normalize.py` â€” DexScreener and Pump.fun normalization
+- `kocelmemdesk/sources.py` â€” API clients, Jupiter reference, retries and failures
+- `kocelmemdesk/screen.py` â€” screening rules and conservative slippage model
+- `kocelmemdesk/analyst.py` â€” 100-point scoring and do-not-chase rules
+- `kocelmemdesk/risk.py` â€” final veto, sizing, stops and exposure checks
+- `kocelmemdesk/storage.py` â€” one SQLite schema, shared queue and message trail
+- `kocelmemdesk/engine.py` â€” shared PAPER account, ledger, positions and simulator
+- `kocelmemdesk/analytics.py` â€” realized/unrealized performance from the shared ledger
+- `kocelmemdesk/pipeline.py` â€” strict, Commander-addressable Stage 2 stages
+- `kocelmemdesk/stage3.py` â€” single Trader handoff and shared cycle
+- `kocelmemdesk/commander.py` â€” Stage 4 central coordinator and workflow ledger
+- `kocelmemdesk/cli.py` â€” operational commands
+- `tests/test_stage2.py`, `tests/test_stage3.py`, `tests/test_stage4.py` â€” verification suites
+- `DEPARTMENT_FILE_BASELINE.md` â€” standing bot instruction
+- `STAGE2_REPORT.md`, `STAGE3_REPORT.md`, `STAGE4_REPORT.md` â€” stage completion records
 
 Shared skills root:
 
@@ -81,15 +81,15 @@ Shared skills root:
 
 The shared database holds:
 
-- `paper_account` — virtual capital, equity, available/reserved/deployed balances,
+- `paper_account` â€” virtual capital, equity, available/reserved/deployed balances,
   realized/unrealized P/L, fees, slippage, position counts and halt state
-- `paper_positions` — open/closed simulated positions, entry price, quantity,
+- `paper_positions` â€” open/closed simulated positions, entry price, quantity,
   stop/target, trailing state, last observation and stale-data flag
-- `paper_trades` — complete trade journal with entry/exit, fees, slippage, P/L,
+- `paper_trades` â€” complete trade journal with entry/exit, fees, slippage, P/L,
   risk approval, exit type and reason
-- `engine_events` — shared engine event trail, mirrored into `logs`
-- `opportunities` — one shared opportunity queue with unique opportunity IDs
-- `workflow_messages` — the full structured Commander handoff history
+- `engine_events` â€” shared engine event trail, mirrored into `logs`
+- `opportunities` â€” one shared opportunity queue with unique opportunity IDs
+- `workflow_messages` â€” the full structured Commander handoff history
 
 No agent may write the money tables directly. `PaperEngine` uses
 `BEGIN IMMEDIATE` transactions, revalidates inside the transaction that reserves
@@ -115,11 +115,11 @@ capital, and counts pending reservations toward the position/deployment caps.
 | Style | Active / aggressive |
 | Averaging down | Disabled |
 | Increase size after loss | Disabled |
-| Operational daily loss | 5 USDT → stop new entries |
-| Hard daily loss | 10 USDT → emergency shutdown |
+| Operational daily loss | 5 USDT â†’ stop new entries |
+| Hard daily loss | 10 USDT â†’ emergency shutdown |
 | Live trading | LOCKED / DISABLED |
 
-The 60/100 threshold makes a candidate eligible for Analyst → Risk review. It
+The 70/100 threshold makes a candidate eligible for Analyst â†’ Risk review. It
 never bypasses the Risk Manager veto or Commander authorisation.
 
 ## Execution model
@@ -149,8 +149,9 @@ never bypasses the Risk Manager veto or Commander authorisation.
 ## Sources and honest data rules
 
 - DexScreener: boosts top/latest, token profiles, search, batch market refresh.
-- Pump.fun: official `GET /coins` launch feed; `GET /coins/latest` is recorded as
-  degraded because it currently returns HTTP 404.
+- Pump.fun: two official `GET /coins` views (newest launches and most recently
+  traded coins). The legacy `/coins/latest` route returned HTTP 404 and is no
+  longer queried.
 - Jupiter Lite: quote/routing reference only. No transaction is built or submitted.
 - Solana RPC: mint authority/freeze checks when available.
 - Missing fields remain `null`; no price, volume, buyer count, quote or fill is
@@ -168,15 +169,15 @@ py -m unittest discover -s tests -v
 All tests use temporary SQLite files and separate accounts/fixtures only; the
 main paper account and `data/kocelmemdesk.db` are never reset by tests. The
 suite covers 14 Stage 2 tests, 21 Stage 3 tests and 18 Stage 4 end-to-end tests.
-Final verified run: `Ran 53 tests in 418.682s — OK`.
+Final verified run: `Ran 53 tests in 418.682s â€” OK`.
 
 ## Roadmap
 
-1. Stage 1 — agents and skills (complete)
-2. Stage 2 — market intelligence (complete, frozen baseline)
-3. Stage 3 — shared engine, paper execution, positions and risk (complete)
-4. Stage 4 — Commander integration, continuous PAPER trading (complete)
-5. Stage 5 — read-only real-time command dashboard (complete)
+1. Stage 1 â€” agents and skills (complete)
+2. Stage 2 â€” market intelligence (complete, frozen baseline)
+3. Stage 3 â€” shared engine, paper execution, positions and risk (complete)
+4. Stage 4 â€” Commander integration, continuous PAPER trading (complete)
+5. Stage 5 â€” read-only real-time command dashboard (complete)
 
 See `STAGE4_REPORT.md` and `STAGE5_REPORT.md` for verified completion evidence
 and the PAPER/LOCKED declaration.

@@ -1,4 +1,4 @@
-# KocelMemeDesk Stage 4 — Verified Completion Report
+# KocelMemeDesk Stage 4 â€” Verified Completion Report
 
 **PAPER ONLY. `LIVE_TRADING=LOCKED`. PROFIT IS NOT GUARANTEED.**
 
@@ -6,10 +6,10 @@ Effective: 2026-11-27 UTC.
 
 ## 1. Declaration
 
-Stage 4 extends the Stage 1–3 desk with one central Commander and one shared
+Stage 4 extends the Stage 1â€“3 desk with one central Commander and one shared
 database. It is a simulated desk: no wallet, private key, signing, live order,
 live API execution, real funds or live-trading path exists or was used. Risk
-Manager's veto is final. A 60/100 Analyst score is review eligibility only,
+Manager's veto is final. A 70/100 Analyst score is review eligibility only,
 never trade authority.
 
 ## 2. Exact Commander chain
@@ -17,7 +17,7 @@ never trade authority.
 The authoritative `config.Workflow.STAGES` and every persisted message use:
 
 ```text
-COMMANDER → SCANNER → COMMANDER → ANALYST → COMMANDER → RISK MANAGER → COMMANDER → TRADER → COMMANDER
+COMMANDER â†’ SCANNER â†’ COMMANDER â†’ ANALYST â†’ COMMANDER â†’ RISK MANAGER â†’ COMMANDER â†’ TRADER â†’ COMMANDER
 ```
 
 Commander alone issues instructions, inspects structured responses, forwards
@@ -39,10 +39,10 @@ specialist directly.
 | Reserve | 50 USDT |
 | Risk per trade | 0.50 USDT |
 | Scan cadence | 60 s |
-| Analyst eligibility | 60/100 |
-| Token age | 3 min–24 h |
-| Liquidity / 5m volume | ≥ 15,000 / ≥ 5,000 USDT |
-| Daily limits | −5 USDT halt, −10 USDT emergency |
+| Analyst eligibility | 70/100 |
+| Token age | 3 minâ€“24 h |
+| Liquidity / 5m volume | â‰¥ 15,000 / â‰¥ 5,000 USDT |
+| Daily limits | âˆ’5 USDT halt, âˆ’10 USDT emergency |
 | Averaging down / size increase after loss | prohibited |
 
 ## 4. Single shared system
@@ -61,7 +61,7 @@ specialist directly.
 ```text
 py -m compileall -q kocelmemdesk tests
 py -m unittest discover -s tests -v
-Ran 53 tests in 418.682s — OK
+Ran 53 tests in 418.682s â€” OK
 ```
 
 Coverage: 14 Stage 2, 21 Stage 3, 18 Stage 4 end-to-end tests. Tests use
@@ -79,7 +79,7 @@ temporary SQLite files and never reset the main account.
 
 `py -m kocelmemdesk status` confirmed `stage: 4`, `PAPER`, `LOCKED`,
 session `session_521e308a9a594406`, exposure limits 10 positions/50 USDT,
-daily limits −5/−10, `paper_lock: true`, and the exact nine-step workflow above.
+daily limits âˆ’5/âˆ’10, `paper_lock: true`, and the exact nine-step workflow above.
 
 ### Continuous desk
 
@@ -91,7 +91,7 @@ A single Stage 4 loop was started after the old Stage 3 workers were stopped:
 
 At final verification the shared DB reported 421 Commander workflow messages,
 35 opportunities (32 `RISK_REJECTED`, 1 `ENTRY_REJECTED`, 2 `EXECUTED`), and 3
-closed paper trades with realized net P/L `−0.057642 USDT`, fees `0.014975`
+closed paper trades with realized net P/L `âˆ’0.057642 USDT`, fees `0.014975`
 USDT and slippage `0.074862 USDT`. Figures come from the live shared ledger and
 continue to change as real cycles run.
 

@@ -660,10 +660,11 @@ class CommanderDesk(Stage3Desk):
         # 5. COMMANDER final record
         trace.append("COMMANDER->COMMANDER")
         self.pipeline.watchlist(ctx)
+        opened = sum(1 for item in entries if item.get("ok"))
+        ctx.entries_opened = opened
         cycle_report = self.pipeline.finalize(ctx)
         monitoring = self.engine.monitor_positions()
         account = self.engine.get_account_state()
-        opened = sum(1 for item in entries if item.get("ok"))
         self.decision(
             ctx,
             "CYCLE_COMPLETE_CENTRAL_RECORD_UPDATED",

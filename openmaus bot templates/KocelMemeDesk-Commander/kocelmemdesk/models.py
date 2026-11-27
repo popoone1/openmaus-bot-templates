@@ -167,6 +167,7 @@ class CycleReport:
     notes: List[str]
     mode: str = "PAPER"
     live_trading: str = "LOCKED"
+    entries_opened: int = 0
 
     def to_dict(self) -> Dict[str, Any]:
         payload = asdict(self)

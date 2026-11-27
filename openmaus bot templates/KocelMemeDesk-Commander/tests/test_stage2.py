@@ -121,7 +121,7 @@ class ScreeningTests(unittest.TestCase):
         self.assertIn("LIQUIDITY_BELOW_MINIMUM", result.reasons)
 
     def test_old_token_rejected(self):
-        result = screen_snapshot(make_snapshot(age_seconds=90000), self.config)
+        result = screen_snapshot(make_snapshot(age_seconds=self.config.max_age_seconds + 60), self.config)
         self.assertFalse(result.passed)
         self.assertIn("TOO_OLD", result.reasons)
 

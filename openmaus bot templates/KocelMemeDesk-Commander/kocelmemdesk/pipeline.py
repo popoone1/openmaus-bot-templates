@@ -58,6 +58,7 @@ class CycleContext:
     analyst_verdicts: Dict[str, int] = field(default_factory=dict)
     risk_decisions: Dict[str, int] = field(default_factory=dict)
     qualified: int = 0
+    entries_opened: int = 0
     watch_items: List[Dict[str, object]] = field(default_factory=list)
 
 
@@ -381,6 +382,7 @@ class Stage2Pipeline:
             analyst_verdicts=ctx.analyst_verdicts,
             risk_decisions=ctx.risk_decisions,
             qualified_signals=ctx.qualified,
+            entries_opened=ctx.entries_opened,
             rejected_signals=sum(1 for _, _, s in ctx.screened if s.status in ("REJECTED", "RISK REJECTED")),
             expired_signals=ctx.expired,
             watchlist_size=len(ctx.watch_items),

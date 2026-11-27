@@ -1,7 +1,7 @@
-# KocelMemeDesk Commander — Stage 4/5 PAPER desk template
+# KocelMemeDesk Commander â€” Stage 4/5 PAPER desk template
 
 Portable template for OpenMausBot, Grok, or another AI bot. It contains the real
-KocelMemeDesk system: Stage 4 Commander coordination, the shared Stage 1–3
+KocelMemeDesk system: Stage 4 Commander coordination, the shared Stage 1â€“3
 pipeline, one PAPER engine, one SQLite ledger, and the Stage 5 read-only live
 dashboard. No live trading path, no wallet, no signing, no secrets and no trade
 history are included.
@@ -11,7 +11,7 @@ history are included.
 ## What this template does
 
 - Runs the exact Commander-mediated cycle:
-  `COMMANDER → SCANNER → COMMANDER → ANALYST → COMMANDER → RISK MANAGER → COMMANDER → TRADER → COMMANDER`
+  `COMMANDER â†’ SCANNER â†’ COMMANDER â†’ ANALYST â†’ COMMANDER â†’ RISK MANAGER â†’ COMMANDER â†’ TRADER â†’ COMMANDER`
 - Keeps Commander as the single coordinator; specialists never message each other.
 - Keeps the Risk Manager veto final; Commander cannot override a rejection.
 - Uses one shared `PaperEngine` and one shared SQLite database for all money state.
@@ -31,29 +31,45 @@ history are included.
 | Maximum deployed capital | 50 USDT |
 | Reserve | 50 USDT |
 | Scan cycle | 60 seconds |
-| Score eligibility threshold | 60/100 (eligibility only, never trade authority) |
+| Score eligibility threshold | 70/100 (eligibility only, never trade authority) |
 | Risk per trade | 0.50 USDT |
 | Operational / hard daily loss limit | 5 / 10 USDT |
 | Averaging down | Prohibited |
+
+## Live sources and small-profit mode
+
+- DexScreener discovery, search and batch market refresh are checked every cycle.
+- Pump.fun uses the two working `frontend-api-v3.pump.fun/coins` views
+  (`created_timestamp` and `last_trade_timestamp`). The old `/coins/latest` route
+  is no longer queried.
+- Dashboard source groups are judged only from the last 300 seconds of observations.
+  Redundant healthy sources keep a group `OK`; individual failures remain visible
+  in the source list. No historical failure can keep a healthy group `DEGRADED`.
+- Screening accepts tokens at least 60 seconds old (up to 48 hours), with at least
+  10,000 USDT liquidity, 2,000 USDT 5-minute volume and 2 5-minute buys.
+  Moves above 15% in 5 minutes are rejected as `DO_NOT_CHASE`.
+- Targets are 3.0â€“4.5% and are always raised above modeled round-trip slippage and
+  fees. Stops stay tight (1.2â€“1.8%), trailing exits activate at 1.5%, and time exits
+  occur after 10 minutes. These are PAPER rules, not profit guarantees.
 
 ## Repository layout
 
 ```text
 openmaus bot templates/
-└── KocelMemeDesk-Commander/
-    ├── README.md                 this guide
-    ├── BOT_TEMPLATE.md           copy-paste system prompt for Grok / any bot
-    ├── SOUL.md                   OpenMausBot standing instructions
-    ├── SKILL.md                  OpenMausBot skill manifest
-    ├── TEMPLATE_METADATA.json    machine-readable template details
-    ├── requirements.txt          Python dependencies
-    ├── .gitignore
-    ├── close_all_paper_positions.py
-    ├── kocelmemdesk/             the shared desk package
-    │   └── web/                  dashboard HTML/CSS/JS
-    ├── tests/                    Stage 2/3/4 regression suites
-    ├── data/README.md            ledger is created on first run
-    └── logs/.gitkeep
+â””â”€â”€ KocelMemeDesk-Commander/
+    â”œâ”€â”€ README.md                 this guide
+    â”œâ”€â”€ BOT_TEMPLATE.md           copy-paste system prompt for Grok / any bot
+    â”œâ”€â”€ SOUL.md                   OpenMausBot standing instructions
+    â”œâ”€â”€ SKILL.md                  OpenMausBot skill manifest
+    â”œâ”€â”€ TEMPLATE_METADATA.json    machine-readable template details
+    â”œâ”€â”€ requirements.txt          Python dependencies
+    â”œâ”€â”€ .gitignore
+    â”œâ”€â”€ close_all_paper_positions.py
+    â”œâ”€â”€ kocelmemdesk/             the shared desk package
+    â”‚   â””â”€â”€ web/                  dashboard HTML/CSS/JS
+    â”œâ”€â”€ tests/                    Stage 2/3/4 regression suites
+    â”œâ”€â”€ data/README.md            ledger is created on first run
+    â””â”€â”€ logs/.gitkeep
 ```
 
 ## Import into OpenMausBot

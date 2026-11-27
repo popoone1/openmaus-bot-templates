@@ -468,7 +468,10 @@ class PaperEngine:
         risk_target = _num(risk.get("target_pct"))
         if risk_target is not None:
             target = max(target, risk_target)
-        target = max(target, slippage_pct / 100.0 + self.config.fee_bps / 10_000.0 + 0.005)
+        # The target must clear both simulated fills plus fees, not just one
+        # side, otherwise a "win" can still be a net loss.
+        round_trip_cost = 2.0 * (slippage_pct / 100.0) + 2.0 * (self.config.fee_bps / 10_000.0)
+        target = max(target, round_trip_cost + 0.005)
         return round(min(target, 0.08), 6), reason
 
     def validate_trade(self, signal: Any, reference: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:

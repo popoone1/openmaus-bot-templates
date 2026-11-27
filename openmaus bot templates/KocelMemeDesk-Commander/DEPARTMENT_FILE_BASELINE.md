@@ -1,4 +1,4 @@
-# KocelMemeDesk Department — File Baseline Notice
+# KocelMemeDesk Department â€” File Baseline Notice
 
 Effective: 2026-11-27 UTC
 
@@ -22,44 +22,44 @@ Shared skills root:
 
 ### Stage 1 / Stage 2 baseline (frozen)
 
-1. `README.md` — operating instructions, commands, architecture and API limitations
-2. `STAGE2_REPORT.md` — Stage 2 completion report
-3. `kocelmemdesk/config.py` — single PAPER/LOCKED configuration and all limits
-4. `kocelmemdesk/models.py` — normalized records, signals and report structures
-5. `kocelmemdesk/normalize.py` — DexScreener and Pump.fun normalization
-6. `kocelmemdesk/sources.py` — HTTP clients, Jupiter reference, retries and failures
-7. `kocelmemdesk/screen.py` — screening rules and slippage model
-8. `kocelmemdesk/analyst.py` — 100-point scoring and do-not-chase rules
-9. `kocelmemdesk/risk.py` — final veto, sizing, stops and exposure checks
-10. `kocelmemdesk/storage.py` — single SQLite schema and all shared persistence
-11. `kocelmemdesk/pipeline.py` — strict Scanner → Analyst → Risk Manager pipeline
+1. `README.md` â€” operating instructions, commands, architecture and API limitations
+2. `STAGE2_REPORT.md` â€” Stage 2 completion report
+3. `kocelmemdesk/config.py` â€” single PAPER/LOCKED configuration and all limits
+4. `kocelmemdesk/models.py` â€” normalized records, signals and report structures
+5. `kocelmemdesk/normalize.py` â€” DexScreener and Pump.fun normalization
+6. `kocelmemdesk/sources.py` â€” HTTP clients, Jupiter reference, retries and failures
+7. `kocelmemdesk/screen.py` â€” screening rules and slippage model
+8. `kocelmemdesk/analyst.py` â€” 100-point scoring and do-not-chase rules
+9. `kocelmemdesk/risk.py` â€” final veto, sizing, stops and exposure checks
+10. `kocelmemdesk/storage.py` â€” single SQLite schema and all shared persistence
+11. `kocelmemdesk/pipeline.py` â€” strict Scanner â†’ Analyst â†’ Risk Manager pipeline
 
 ### Stage 3 shared engine (authoritative for paper execution)
 
-12. `kocelmemdesk/engine.py` — the **only** `PaperEngine`; account, ledger, positions,
+12. `kocelmemdesk/engine.py` â€” the **only** `PaperEngine`; account, ledger, positions,
     simulator, risk gates, daily limits, monitoring, exits and event trail
-13. `kocelmemdesk/analytics.py` — realized/unrealized performance from the shared ledger
-14. `kocelmemdesk/stage3.py` — one shared desk cycle and the single Trader handoff
+13. `kocelmemdesk/analytics.py` â€” realized/unrealized performance from the shared ledger
+14. `kocelmemdesk/stage3.py` â€” one shared desk cycle and the single Trader handoff
 
 ### Stage 4 Commander integration (authoritative for coordination)
 
-15. `kocelmemdesk/commander.py` — the only Stage 4 central coordinator; workflow,
+15. `kocelmemdesk/commander.py` â€” the only Stage 4 central coordinator; workflow,
     instructions, inspection, forwarding, opportunity queue, message trail and recovery
-16. `kocelmemdesk/cli.py` — `selfcheck`, `once`, `stage3-once`, `stage4-once`, `status`, `loop`
-17. `tests/test_stage2.py` — 14 Stage 2 regression tests
-18. `tests/test_stage3.py` — 21 isolated Stage 3 tests
-19. `tests/test_stage4.py` — 18 isolated Stage 4 end-to-end tests
-20. `STAGE3_REPORT.md` — Stage 3 completion report and PAPER/LOCKED declaration
-21. `STAGE4_REPORT.md` — Stage 4 completion report and PAPER/LOCKED declaration
+16. `kocelmemdesk/cli.py` â€” `selfcheck`, `once`, `stage3-once`, `stage4-once`, `status`, `loop`
+17. `tests/test_stage2.py` â€” 14 Stage 2 regression tests
+18. `tests/test_stage3.py` â€” 21 isolated Stage 3 tests
+19. `tests/test_stage4.py` â€” 18 isolated Stage 4 end-to-end tests
+20. `STAGE3_REPORT.md` â€” Stage 3 completion report and PAPER/LOCKED declaration
+21. `STAGE4_REPORT.md` â€” Stage 4 completion report and PAPER/LOCKED declaration
 
 ### Stage 5 read-only dashboard (authoritative for monitoring only)
 
-22. `kocelmemdesk/dashboard.py` — read-only FastAPI JSON/SSE snapshot host; no
+22. `kocelmemdesk/dashboard.py` â€” read-only FastAPI JSON/SSE snapshot host; no
     engine, ledger, config or live-trading authority
-23. `kocelmemdesk/web/index.html`, `styles.css`, `app.js` — static command centre
+23. `kocelmemdesk/web/index.html`, `styles.css`, `app.js` â€” static command centre
     UI, CSS 3D scene and ledger-derived SVG charts
-24. `STAGE5_REPORT.md` — Stage 5 verification evidence and access URLs
-25. This file — standing bot baseline notice
+24. `STAGE5_REPORT.md` â€” Stage 5 verification evidence and access URLs
+25. This file â€” standing bot baseline notice
 
 Shared skills:
 
@@ -85,13 +85,13 @@ Logs:
 - PAPER only. `LIVE_TRADING=LOCKED`.
 - No wallet, key, signing, real funds, live order, live API execution or live path.
 - Exact Stage 4 workflow, every 60 seconds:
-  `COMMANDER → SCANNER → COMMANDER → ANALYST → COMMANDER → RISK MANAGER → COMMANDER → TRADER → COMMANDER`.
+  `COMMANDER â†’ SCANNER â†’ COMMANDER â†’ ANALYST â†’ COMMANDER â†’ RISK MANAGER â†’ COMMANDER â†’ TRADER â†’ COMMANDER`.
   No specialist may message another specialist directly or bypass Commander.
 - Commander alone issues instructions, inspects responses, forwards findings,
   tracks opportunities, receives execution confirmations, keeps the central
   record and recovers failed tasks from the last validated shared state.
 - Risk Manager veto is final. Commander cannot override a rejection or edit the ledger.
-- A 60/100 Analyst score is eligibility for review only, never trade authority.
+- A 70/100 Analyst score is eligibility for review only, never trade authority.
 - Trader consumes only `RISK APPROVED` `QUALIFIED PAPER SIGNAL` records that are
   fresh, unconsumed, forwarded by Commander and pass the engine's final validation.
 - Multiple opportunities and multiple approved trades are allowed in one cycle;
@@ -118,10 +118,10 @@ Logs:
 
 ## Current verified state
 
-- Stages 1–4 are complete; Stage 5 read-only dashboard is complete.
-- Full suite: `py -m unittest discover -s tests -v` → **53/53 passed** in
+- Stages 1â€“4 are complete; Stage 5 read-only dashboard is complete.
+- Full suite: `py -m unittest discover -s tests -v` â†’ **53/53 passed** in
   418.682s (14 Stage 2 + 21 Stage 3 + 18 Stage 4). `compileall` passed.
-- `py -m kocelmemdesk selfcheck` → stage 4, `PAPER`, `LOCKED`,
+- `py -m kocelmemdesk selfcheck` â†’ stage 4, `PAPER`, `LOCKED`,
   `paper_lock: true`, schema version 4, exact nine-step workflow.
 - One Stage 4 loop is running (`py -m kocelmemdesk loop`): supervisor PID
   `3764`, `py.exe` PID `19096`, Python PID `17124`; output in
@@ -129,7 +129,7 @@ Logs:
 - Stage 5 dashboard is served on `0.0.0.0:8765`; local and LAN URLs returned
   HTTP 200. Read-only endpoints: `/api/snapshot` and SSE `/api/stream`.
 - Shared account at final verification: 99.942358 USDT equity, zero open
-  positions, 3 closed trades (2 wins/1 loss), realized net `−0.057642 USDT`,
+  positions, 3 closed trades (2 wins/1 loss), realized net `âˆ’0.057642 USDT`,
   fees `0.014975 USDT`, slippage `0.074862 USDT`; 421 workflow messages and 35
   opportunities. Values come from the live shared ledger and continue to move.
 - No live orders, trades, wallet/key access, signing, automations/triggers or live
@@ -140,7 +140,7 @@ Logs:
 - Scanner: use the shared `sources.py`, `normalize.py`, `screen.py`, `storage.py`
   and `pipeline.py::scan/screen`; report only to Commander; no trade authority.
 - Analyst: use `screen.py`, `analyst.py`, `storage.py` and `pipeline.py::analyze`;
-  report only to Commander; 60/100 is eligibility only.
+  report only to Commander; 70/100 is eligibility only.
 - Risk Manager: use `risk.py`, `storage.py`, `pipeline.py::risk` and the engine's
   `get_exposure()`; report only to Commander; the veto remains final and includes
   pending reservations.

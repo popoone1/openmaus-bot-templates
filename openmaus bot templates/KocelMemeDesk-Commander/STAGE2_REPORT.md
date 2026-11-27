@@ -31,10 +31,11 @@ was corrected to the working `tokens/v1/solana/{mints}` endpoint.
 
 ## 3. Pump.fun status
 
-**Operational via official list endpoint; degraded via legacy endpoint.**
+**Operational via two official list views.**
 
-- `https://frontend-api-v3.pump.fun/coins` — HTTP 200, 50 fresh launch records per cycle.
-- `https://frontend-api-v3.pump.fun/coins/latest` — HTTP 404, recorded as degradation.
+- `https://frontend-api-v3.pump.fun/coins?sort=created_timestamp` — HTTP 200, newest launches.
+- `https://frontend-api-v3.pump.fun/coins?sort=last_trade_timestamp` — HTTP 200, most recently traded coins.
+- The legacy `/coins/latest` route returned HTTP 404 and is no longer queried.
 - Pump.fun launch age comes from `created_timestamp`; launch origin is marked
   `official-api`. DexScreener `pumpswap` pairs are marked `pumpfun-origin-proxy` and
   never claimed as verified Pump.fun launches.
@@ -158,7 +159,7 @@ time. Accelerated test cycles completed in 17.975s and 15.734s with zero errors.
 - DexScreener does not expose 1-minute change or unique buyers; both are `null`.
 - Pump.fun `/coins` supplies launch metadata and limited market cap/liquidity fields,
   not 5-minute volume, price change, buyer counts or unique buyers.
-- Pump.fun `/coins/latest` returned 404.
+- Pump.fun `/coins/latest` returned 404; both working `/coins` views are used instead.
 - Jupiter quotes are routing references, not guaranteed fills.
 - Solana RPC cannot cheaply provide holder concentration here; mint authority and
   freeze authority are checked, holder concentration remains unavailable.

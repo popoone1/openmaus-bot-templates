@@ -1,6 +1,6 @@
 {
   "name": "KocelMemeDesk Commander",
-  "version": "stage4-5-paper-1.0",
+  "version": "stage4-5-paper-1.1",
   "category": "trading-desk-template",
   "targets": ["OpenMausBot", "Grok", "other AI bots with shell access"],
   "mode": "PAPER",
@@ -24,6 +24,12 @@
   "reserve_usdt": 50.0,
   "scan_interval_seconds": 60,
   "score_threshold": 60,
+  "source_freshness_seconds": 300,
+  "pump_fun_endpoints": [
+    "https://frontend-api-v3.pump.fun/coins?sort=created_timestamp",
+    "https://frontend-api-v3.pump.fun/coins?sort=last_trade_timestamp"
+  ],
+  "small_profit_target_pct": [0.03, 0.035, 0.045],
   "risk_per_trade_usdt": 0.5,
   "operational_daily_loss_usdt": 5.0,
   "hard_daily_loss_usdt": 10.0,

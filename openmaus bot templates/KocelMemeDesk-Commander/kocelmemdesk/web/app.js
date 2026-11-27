@@ -196,7 +196,15 @@ function renderOverview(data) {
   const cycle = data.cycles?.[0] || {};
   const summary = typeof cycle.summary === 'string' ? JSON.parse(cycle.summary || '{}') : (cycle.summary || {});
   $('#cycleTag').textContent = cycle.cycle ? `cycle #${cycle.cycle}` : 'no cycles';
+  const opened = Number(summary.entries_opened ?? 0);
+  const qualified = Number(summary.qualified_signals ?? 0);
+  const approved = Number((summary.risk_decisions || {}).APPROVE ?? 0);
+  let cycleDecision = 'NO TRADE · all bots rejected';
+  if (opened > 0) cycleDecision = `${opened} PAPER ENTRY · Risk approved`;
+  else if (qualified > 0 && approved > 0) cycleDecision = 'NO TRADE · approved signal was stale';
+  else if (qualified > 0) cycleDecision = 'NO TRADE · awaiting Risk decision';
   const cycleItems = [
+    ['Cycle decision', cycleDecision],
     ['Started', shortDate(cycle.started_at)],
     ['Duration', `${num((cycle.duration_ms || 0) / 1000, 1)}s`],
     ['Discovery records', summary.discovery_records ?? '—'],

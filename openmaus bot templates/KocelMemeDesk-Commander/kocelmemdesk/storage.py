@@ -693,8 +693,12 @@ class Storage:
             params.append(cycle)
         where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
         with self._connect() as conn:
+            # Take the newest N first, then restore chronological order for callers.
+            # ASC LIMIT alone returned the oldest messages and left the dashboard
+            # showing stale agents while newer cycles were already running.
             rows = conn.execute(
-                f"SELECT * FROM workflow_messages{where} ORDER BY id ASC LIMIT ?", (*params, limit)
+                f"SELECT * FROM (SELECT * FROM workflow_messages{where} ORDER BY id DESC LIMIT ?) ORDER BY id ASC",
+                (*params, limit),
             ).fetchall()
         result = []
         for row in rows:

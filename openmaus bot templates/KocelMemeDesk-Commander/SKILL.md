@@ -1,6 +1,6 @@
 ---
 name: kocelmemdesk-commander
-description: "Run or inspect the KocelMemeDesk PAPER trading desk: Commander-led Scanner→Analyst→Risk→Trader cycles, shared PaperEngine ledger, and the read-only live dashboard. Use for KocelMemeDesk, Solana memecoin paper desk, Stage 4/5 cycles, or dashboard questions."
+description: "Run or inspect the KocelMemeDesk PAPER trading desk: Commander-led Scannerâ†’Analystâ†’Riskâ†’Trader cycles, shared PaperEngine ledger, and the read-only live dashboard. Use for KocelMemeDesk, Solana memecoin paper desk, Stage 4/5 cycles, or dashboard questions."
 ---
 
 # KocelMemeDesk Commander skill
@@ -13,18 +13,18 @@ a second engine, database, ledger, config or live path.
 - Verify `PAPER`, `LIVE_TRADING=LOCKED` and `paper_lock=true` before any run.
 - Never add a wallet, signing, live order route or live trading control.
 - The dashboard is read-only; it must never change the account or trade state.
-- Risk veto is final. A 60/100 score is eligibility only, never trade authority.
+- Risk veto is final. A 70/100 score is eligibility only, never trade authority.
 
 ## Commands
 
 Run from this folder:
 
-- `py -m kocelmemdesk selfcheck` — verify safety state and initialize storage.
-- `py -m kocelmemdesk stage4-once` — one full Commander-mediated cycle.
-- `py -m kocelmemdesk loop` — continuous 60-second Commander desk.
-- `py -m kocelmemdesk status` — shared account, positions and workflow summary.
-- `py -m uvicorn kocelmemdesk.dashboard:app --host 0.0.0.0 --port 8765` — live dashboard.
-- `py -m pytest tests -q` — regression suite.
+- `py -m kocelmemdesk selfcheck` â€” verify safety state and initialize storage.
+- `py -m kocelmemdesk stage4-once` â€” one full Commander-mediated cycle.
+- `py -m kocelmemdesk loop` â€” continuous 60-second Commander desk.
+- `py -m kocelmemdesk status` â€” shared account, positions and workflow summary.
+- `py -m uvicorn kocelmemdesk.dashboard:app --host 0.0.0.0 --port 8765` â€” live dashboard.
+- `py -m pytest tests -q` â€” regression suite.
 
 ## Reporting format
 

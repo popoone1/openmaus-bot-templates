@@ -31,7 +31,9 @@ def _momentum(snapshot: TokenSnapshot) -> tuple[float, List[str]]:
     h1 = snapshot.change_h1_pct
     if m5 is None:
         return 0.0, ["5m price change unavailable"]
-    score = _clamp((m5 / 20.0) * 25.0, 0.0, 25.0)
+    # Small-profit mode rewards moderate 2-10% moves; larger moves are capped
+    # and then screened by the lower do-not-chase threshold in Config.
+    score = _clamp((m5 / 10.0) * 25.0, 0.0, 25.0)
     if m5 <= 0:
         score = 0.0
         notes.append("5m momentum is not positive")

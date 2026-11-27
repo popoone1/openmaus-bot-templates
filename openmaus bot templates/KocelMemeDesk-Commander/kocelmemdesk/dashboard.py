@@ -13,7 +13,7 @@ import asyncio
 import json
 import sqlite3
 import urllib.parse
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -301,6 +301,13 @@ def _health_panel(config: Config, account: Dict[str, Any], engine_health: Dict[s
         )
     except sqlite3.Error:
         source_rows = []
+    fresh_cutoff = datetime.now(timezone.utc) - timedelta(seconds=config.source_freshness_seconds)
+    fresh_rows = []
+    for row in source_rows:
+        observed = parse_iso(row.get("observed_at"))
+        if observed is not None and observed >= fresh_cutoff:
+            fresh_rows.append(row)
+    source_rows = fresh_rows
     sources = []
     for row in source_rows:
         sources.append(
@@ -318,7 +325,10 @@ def _health_panel(config: Config, account: Dict[str, Any], engine_health: Dict[s
 
     def group(*names: str) -> Dict[str, Any]:
         rows = [by_source[name] for name in names if name in by_source]
-        ok = all(row["ok"] for row in rows) if rows else None
+        # These groups are redundant source sets. One healthy fresh source is
+        # enough for the group to work; individual failures stay visible in
+        # the sources list instead of masking an otherwise working feed.
+        ok = any(row["ok"] for row in rows) if rows else None
         newest = max((row["observed_at"] or "" for row in rows), default=None)
         return {"status": "OK" if ok else ("DEGRADED" if ok is False else "UNKNOWN"), "last_seen": newest, "sources": rows}
 

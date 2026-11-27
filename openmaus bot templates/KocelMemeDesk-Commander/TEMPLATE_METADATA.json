@@ -1,0 +1,42 @@
+{
+  "name": "KocelMemeDesk Commander",
+  "version": "stage4-5-paper-1.0",
+  "category": "trading-desk-template",
+  "targets": ["OpenMausBot", "Grok", "other AI bots with shell access"],
+  "mode": "PAPER",
+  "live_trading": "LOCKED",
+  "chain": "solana",
+  "workflow": [
+    "COMMANDER->SCANNER",
+    "SCANNER->COMMANDER",
+    "COMMANDER->ANALYST",
+    "ANALYST->COMMANDER",
+    "COMMANDER->RISK_MANAGER",
+    "RISK_MANAGER->COMMANDER",
+    "COMMANDER->TRADER",
+    "TRADER->COMMANDER",
+    "COMMANDER->COMMANDER"
+  ],
+  "virtual_capital_usdt": 100.0,
+  "standard_position_usdt": 5.0,
+  "max_open_positions": 10,
+  "max_deployed_usdt": 50.0,
+  "reserve_usdt": 50.0,
+  "scan_interval_seconds": 60,
+  "score_threshold": 60,
+  "risk_per_trade_usdt": 0.5,
+  "operational_daily_loss_usdt": 5.0,
+  "hard_daily_loss_usdt": 10.0,
+  "averaging_down": false,
+  "dashboard_port": 8765,
+  "dashboard_mode": "read-only",
+  "entrypoints": {
+    "selfcheck": "py -m kocelmemdesk selfcheck",
+    "one_cycle": "py -m kocelmemdesk stage4-once",
+    "automation": "py -m kocelmemdesk loop",
+    "dashboard": "py -m uvicorn kocelmemdesk.dashboard:app --host 0.0.0.0 --port 8765",
+    "tests": "py -m pytest tests -q"
+  },
+  "included": ["shared desk package", "dashboard frontend", "regression tests", "bot prompt", "OpenMausBot skill"],
+  "excluded": ["live ledger", "trade history", "secrets", "wallet or signing material"]
+}

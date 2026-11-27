@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#070912" />
+  <title>KocelMemeDesk · Command Centre</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="ambient" aria-hidden="true">
+    <span class="orb orb-a"></span><span class="orb orb-b"></span><span class="orb orb-c"></span>
+    <span class="grid"></span>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true"><span></span></div>
+      <div>
+        <strong>KOCEL<span>MEME</span>DESK</strong>
+        <small>STAGE 5 · COMMAND CENTRE</small>
+      </div>
+    </div>
+    <div class="topbar-status">
+      <span class="pill pill-paper" id="modePill">PAPER</span>
+      <span class="pill pill-locked" id="lockPill">LIVE TRADING LOCKED</span>
+      <span class="connection" id="connection"><i></i><span>CONNECTING</span></span>
+      <span class="clock" id="clock">--:--:-- UTC</span>
+      <button class="icon-btn" id="soundToggle" type="button" aria-label="Mute trade notifications" title="Notification sound">🔊</button>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <nav class="sidebar" aria-label="Dashboard sections">
+      <a href="#overview" class="nav-item active"><span class="nav-icon">◈</span>Overview</a>
+      <a href="#command" class="nav-item"><span class="nav-icon">⌬</span>3D Command Centre</a>
+      <a href="#opportunities" class="nav-item"><span class="nav-icon">◎</span>Live Opportunities</a>
+      <a href="#positions" class="nav-item"><span class="nav-icon">▣</span>Open Positions</a>
+      <a href="#history" class="nav-item"><span class="nav-icon">☷</span>Trade History</a>
+      <a href="#analytics" class="nav-item"><span class="nav-icon">⌁</span>Analytics</a>
+      <a href="#activity" class="nav-item"><span class="nav-icon">≋</span>Activity Logs</a>
+      <a href="#settings" class="nav-item"><span class="nav-icon">⚙</span>Settings</a>
+      <div class="sidebar-foot">
+        <span>Shared ledger</span>
+        <code>data/kocelmemdesk.db</code>
+        <small id="schemaLabel">schema —</small>
+      </div>
+    </nav>
+
+    <main class="main">
+      <div class="error-banner" id="errorBanner" hidden></div>
+
+      <section id="overview" class="section active-section">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">REAL-TIME DESK OVERVIEW</p>
+            <h1>Commanding the paper desk.</h1>
+            <p class="sub">Every number below is read from the shared Stage 1–4 backend. No frontend balance maths, no trade controls.</p>
+          </div>
+          <div class="session-chip">
+            <span>SESSION</span><code id="sessionId">—</code>
+            <span>CYCLE</span><code id="cycleId">—</code>
+          </div>
+        </div>
+
+        <div class="kpi-grid" id="kpiGrid">
+          <article class="kpi skeleton"><small>CURRENT EQUITY</small><strong data-kpi="equity">—</strong><em data-delta="equity"></em></article>
+          <article class="kpi skeleton"><small>AVAILABLE BALANCE</small><strong data-kpi="available">—</strong><em>Available to deploy</em></article>
+          <article class="kpi skeleton"><small>REALIZED P/L</small><strong data-kpi="realized">—</strong><em data-delta="realized"></em></article>
+          <article class="kpi skeleton"><small>TODAY'S P/L</small><strong data-kpi="today">—</strong><em data-delta="today"></em></article>
+          <article class="kpi skeleton"><small>UNREALIZED P/L</small><strong data-kpi="unrealized">—</strong><em>Open positions mark</em></article>
+          <article class="kpi skeleton"><small>OPEN POSITIONS</small><strong data-kpi="positions">—</strong><em data-delta="positions"></em></article>
+          <article class="kpi skeleton"><small>WIN RATE</small><strong data-kpi="winrate">—</strong><em data-delta="winrate"></em></article>
+          <article class="kpi skeleton"><small>TOTAL RETURN</small><strong data-kpi="return">—</strong><em data-delta="return"></em></article>
+        </div>
+
+        <div class="two-col">
+          <article class="panel glass">
+            <div class="panel-head"><h2>Account ledger</h2><span class="tag">SHARED ENGINE</span></div>
+            <div class="ledger-grid" id="ledgerGrid">
+              <div><span>Initial capital</span><b id="initialCapital">—</b></div>
+              <div><span>Reserved capital</span><b id="reservedCapital">—</b></div>
+              <div><span>Deployed capital</span><b id="deployedCapital">—</b></div>
+              <div><span>Maximum drawdown</span><b id="drawdown">—</b></div>
+              <div><span>Total fees</span><b id="feesTotal">—</b></div>
+              <div><span>Total slippage</span><b id="slippageTotal">—</b></div>
+              <div><span>Closed trades</span><b id="closedTrades">—</b></div>
+              <div><span>Winning / losing</span><b id="winLoss">—</b></div>
+            </div>
+            <div class="risk-strip" id="riskStrip"></div>
+          </article>
+
+          <article class="panel glass">
+            <div class="panel-head"><h2>Department health</h2><span class="tag" id="healthStatus">—</span></div>
+            <div class="health-list" id="healthList"></div>
+          </article>
+        </div>
+
+        <article class="panel glass">
+          <div class="panel-head"><h2>Latest cycle</h2><span class="tag" id="cycleTag">—</span></div>
+          <div class="cycle-strip" id="cycleStrip"></div>
+        </article>
+      </section>
+
+      <section id="command" class="section">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">COMMANDER-MEDIATED WORKFLOW</p>
+            <h2 class="section-title">3D Command Centre</h2>
+            <p class="sub">Commander is the only hub. Connections light up only when a real message is recorded in the shared ledger.</p>
+          </div>
+          <div class="now-working">
+            <span>CURRENT AGENT</span>
+            <strong id="currentAgent">—</strong>
+            <small id="currentTask">Awaiting next cycle</small>
+          </div>
+        </div>
+
+        <div class="scene-wrap">
+          <div class="scene" id="scene" aria-label="Live three-dimensional agent command scene">
+            <svg class="edges" id="edges" viewBox="0 0 1000 560" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <div class="core-node agent-node" data-agent="COMMANDER" style="--x:50%;--y:50%">
+              <div class="avatar commander"><span class="avatar-ring"></span><span class="avatar-glyph">✦</span></div>
+              <div class="agent-meta"><strong>Commander</strong><small class="agent-status">IDLE</small></div>
+            </div>
+            <div class="agent-node" data-agent="SCANNER" style="--x:20%;--y:22%">
+              <div class="avatar"><span class="avatar-ring"></span><span class="avatar-glyph">◎</span></div>
+              <div class="agent-meta"><strong>Scanner</strong><small class="agent-status">IDLE</small></div>
+            </div>
+            <div class="agent-node" data-agent="ANALYST" style="--x:80%;--y:22%">
+              <div class="avatar"><span class="avatar-ring"></span><span class="avatar-glyph">∑</span></div>
+              <div class="agent-meta"><strong>Analyst</strong><small class="agent-status">IDLE</small></div>
+            </div>
+            <div class="agent-node" data-agent="RISK_MANAGER" style="--x:20%;--y:78%">
+              <div class="avatar"><span class="avatar-ring"></span><span class="avatar-glyph">⛨</span></div>
+              <div class="agent-meta"><strong>Risk Manager</strong><small class="agent-status">IDLE</small></div>
+            </div>
+            <div class="agent-node" data-agent="TRADER" style="--x:80%;--y:78%">
+              <div class="avatar"><span class="avatar-ring"></span><span class="avatar-glyph">↗</span></div>
+              <div class="agent-meta"><strong>Trader</strong><small class="agent-status">IDLE</small></div>
+            </div>
+          </div>
+          <div class="scene-legend" id="sceneLegend"></div>
+        </div>
+
+        <div class="two-col command-cols">
+          <article class="panel glass">
+            <div class="panel-head"><h2>Agent telemetry</h2><span class="tag">LIVE</span></div>
+            <div class="agent-cards" id="agentCards"></div>
+          </article>
+          <article class="panel glass">
+            <div class="panel-head"><h2>Handoff sequence</h2><span class="tag" id="workflowTag">9 steps</span></div>
+            <div class="workflow-track" id="workflowTrack"></div>
+            <div class="activity-head"><h3>Real message stream</h3><span id="messageCount">0 messages</span></div>
+            <div class="feed" id="messageFeed"></div>
+          </article>
+        </div>
+      </section>
+
+      <section id="opportunities" class="section">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">SHARED OPPORTUNITY QUEUE</p>
+            <h2 class="section-title">Live Opportunities</h2>
+            <p class="sub">Scanner discoveries, Analyst scores, Risk decisions and execution outcomes from the current backend queue.</p>
+          </div>
+          <div class="filters">
+            <input id="oppSearch" type="search" placeholder="Filter token or address" aria-label="Filter opportunities" />
+            <select id="oppStatus" aria-label="Filter by status"><option value="">All statuses</option></select>
+          </div>
+        </div>
+        <article class="panel glass table-panel">
+          <div class="table-scroll">
+            <table id="opportunityTable">
+              <thead><tr><th>Token</th><th>Price</th><th>Liquidity</th><th>5m volume</th><th>5m change</th><th>Age</th><th>Score</th><th>Risk</th><th>Stage</th><th>Updated</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="empty-state" id="oppEmpty" hidden>No opportunities have reached the shared queue yet. The Commander creates them during a live scan.</div>
+        </article>
+      </section>
+
+      <section id="positions" class="section">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">SHARED PAPER ENGINE</p>
+            <h2 class="section-title">Open Positions</h2>
+            <p class="sub">Live marks and unrealised P/L come from the shared engine. Winning positions glow green; losing positions glow red.</p>
+          </div>
+        </div>
+        <article class="panel glass table-panel">
+          <div class="table-scroll">
+            <table id="positionTable">
+              <thead><tr><th>Token</th><th>Entry</th><th>Current</th><th>Size</th><th>Value</th><th>Unrealized</th><th>Stop / Target</th><th>Opened</th><th>Status</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="empty-state" id="positionEmpty" hidden>No open paper positions. The desk is flat.</div>
+        </article>
+      </section>
+
+      <section id="history" class="section">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">PERSISTENT TRADE LEDGER</p>
+            <h2 class="section-title">Trade History</h2>
+            <p class="sub">Closed paper trades with actual net P/L after simulated fees and slippage. Survives refresh and reconnection.</p>
+          </div>
+        </div>
+        <article class="panel glass table-panel">
+          <div class="table-scroll">
+            <table id="tradeTable">
+              <thead><tr><th>Trade</th><th>Token</th><th>Entry → Exit</th><th>Size</th><th>Gross</th><th>Fees</th><th>Slippage</th><th>Net P/L</th><th>Exit</th><th>Closed</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="empty-state" id="tradeEmpty" hidden>No trades have closed yet.</div>
+        </article>
+      </section>
+
+      <section id="analytics" class="section">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">LEDGER-DERIVED PERFORMANCE</p>
+            <h2 class="section-title">Analytics</h2>
+            <p class="sub">Each chart is drawn from actual trades, positions and Commander messages. Empty states are honest.</p>
+          </div>
+        </div>
+        <div class="chart-grid" id="chartGrid"></div>
+      </section>
+
+      <section id="activity" class="section">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">FULL AUDIT TRAIL</p>
+            <h2 class="section-title">Activity Logs</h2>
+            <p class="sub">Every Commander instruction, specialist response, decision, engine event and cycle record preserved in shared storage.</p>
+          </div>
+          <div class="filters">
+            <select id="logType" aria-label="Filter activity"><option value="all">All activity</option><option value="message">Agent messages</option><option value="decision">Decisions</option><option value="engine">Engine events</option><option value="log">System logs</option></select>
+            <input id="logSearch" type="search" placeholder="Search logs" aria-label="Search logs" />
+          </div>
+        </div>
+        <article class="panel glass log-panel"><div class="log-list" id="logList"></div></article>
+      </section>
+
+      <section id="settings" class="section">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">READ-ONLY CONFIGURATION</p>
+            <h2 class="section-title">Settings</h2>
+            <p class="sub">The dashboard cannot change the trading account or unlock live trading.</p>
+          </div>
+        </div>
+        <div class="two-col">
+          <article class="panel glass">
+            <div class="panel-head"><h2>Virtual account</h2><span class="tag">BACKEND MANAGED</span></div>
+            <label class="field"><span>Starting capital for this account</span><input id="startingCapital" type="number" min="1" step="1" readonly /></label>
+            <p class="hint">The current shared account keeps its own starting capital. Resetting it would erase real paper history, so it is deliberately disabled here and must follow the backend's safe session rules.</p>
+            <div class="settings-grid" id="settingsGrid"></div>
+          </article>
+          <article class="panel glass">
+            <div class="panel-head"><h2>Notifications &amp; display</h2><span class="tag">LOCAL</span></div>
+            <label class="switch-row"><span>Trade-close sound</span><input type="checkbox" id="soundSetting" checked /></label>
+            <label class="switch-row"><span>Reduce motion</span><input type="checkbox" id="motionSetting" /></label>
+            <label class="switch-row"><span>Compact tables</span><input type="checkbox" id="compactSetting" /></label>
+            <p class="hint">These preferences are stored on this device only. They do not affect the desk.</p>
+            <div class="connection-detail" id="connectionDetail"></div>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+  <div class="boot" id="boot"><span class="boot-spinner"></span><p>Connecting to the shared desk…</p></div>
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

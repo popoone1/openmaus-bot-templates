@@ -41,10 +41,15 @@ const signClass = (value) => (Number(value) > 0 ? 'pos' : Number(value) < 0 ? 'n
 const ageLabel = (seconds) => {
   if (seconds === null || seconds === undefined) return '—';
   const n = Number(seconds);
+  if (!Number.isFinite(n)) return '—';
   if (n < 60) return `${Math.round(n)}s`;
   if (n < 3600) return `${Math.round(n / 60)}m`;
   return `${Math.round(n / 3600)}h`;
 };
+const messageDecision = (message) => String((message?.payload?.decision) || message?.decision || '');
+const messageAgent = (message) => String((message?.payload?.agent) || message?.sender || '');
+const messageFindings = (message) => message?.payload?.findings || {};
+const messageMarket = (message) => message?.payload?.market_data || {};
 
 function setConnection(kind, label) {
   state.connection = kind;
@@ -196,28 +201,90 @@ function renderOverview(data) {
     return `<div class="health-row"><span class="name">${esc(name)}</span><span class="state"><i class="dot ${tone}"></i>${esc(text)}</span></div>`;
   }).join('');
 
+  const messages = data.workflow_messages || [];
   const cycle = data.cycles?.[0] || {};
-  const summary = typeof cycle.summary === 'string' ? JSON.parse(cycle.summary || '{}') : (cycle.summary || cycle);
-  $('#cycleTag').textContent = cycle.cycle ? `cycle #${cycle.cycle}` : 'no cycles';
-  const opened = Number(summary.entries_opened ?? 0);
-  const qualified = Number(summary.qualified_signals ?? 0);
-  const approved = Number((summary.risk_decisions || {}).APPROVE ?? 0);
-  let cycleDecision = 'NO TRADE · all bots rejected';
-  if (opened > 0) cycleDecision = `${opened} PAPER ENTRY · Risk approved`;
-  else if (qualified > 0 && approved > 0) cycleDecision = 'NO TRADE · approved signal was stale';
-  else if (qualified > 0) cycleDecision = 'NO TRADE · awaiting Risk decision';
-  const cycleItems = [
-    ['Cycle decision', cycleDecision],
-    ['Started', shortDate(cycle.started_at)],
-    ['Duration', `${num((cycle.duration_ms || 0) / 1000, 1)}s`],
-    ['Discovery records', summary.discovery_records ?? '—'],
-    ['Tokens seen', summary.tokens_seen ?? '—'],
-    ['Screened in', summary.screened_in ?? '—'],
-    ['Qualified signals', summary.qualified_signals ?? '—'],
-    ['Watchlist', summary.watchlist_size ?? '—'],
-    ['Errors', Array.isArray(summary.errors) ? summary.errors.length : (summary.errors ?? 0)],
-  ];
-  $('#cycleStrip').innerHTML = cycleItems.map(([label, value]) => `<div class="cycle-stat"><span>${esc(label)}</span><b>${esc(value)}</b></div>`).join('');
+  const activeCycle = messages.reduce((max, message) => Math.max(max, Number(message.cycle) || 0), 0);
+  const completedCycle = Number(cycle.cycle || 0);
+  const serverTime = Date.parse(data.server_time || new Date().toISOString());
+
+  if (activeCycle > completedCycle) {
+    const live = messages.filter((message) => Number(message.cycle) === activeCycle);
+    const first = live.reduce((min, message) => (!min || message.ts < min ? message.ts : min), '');
+    const last = live.reduce((max, message) => (!max || message.ts > max ? message.ts : max), '');
+    const recent = live.find((message) => message.ts === last) || live[live.length - 1] || {};
+    const lastAge = last ? (serverTime - Date.parse(last)) / 1000 : null;
+
+    const analystForwarded = live.filter((message) => messageDecision(message) === 'ANALYST_VERDICTS_FORWARDED');
+    const analystRejects = analystForwarded.length
+      ? analystForwarded.reduce((sum, message) => sum + Number(messageFindings(message).verdicts?.REJECT || 0), 0)
+      : live.filter((message) => messageDecision(message) === 'ANALYST_REJECTED').length;
+    const watchlist = analystForwarded.length
+      ? analystForwarded.reduce((sum, message) => sum + Number(messageFindings(message).verdicts?.WATCH || 0), 0)
+      : live.filter((message) => messageDecision(message) === 'WATCH').length;
+    const screened = analystForwarded.length
+      ? analystForwarded.reduce((sum, message) => sum + Number(messageMarket(message).candidates_scored || 0), 0)
+      : live.filter((message) => messageDecision(message) === 'DISCOVERED').length;
+
+    const riskForwarded = live.filter((message) => messageDecision(message) === 'RISK_DECISIONS_FORWARDED');
+    const riskApproved = riskForwarded.length
+      ? riskForwarded.reduce((sum, message) => sum + Number(messageFindings(message).decisions?.APPROVE || 0), 0)
+      : live.filter((message) => messageDecision(message) === 'RISK_APPROVED').length;
+    const riskRejected = riskForwarded.length
+      ? riskForwarded.reduce((sum, message) => sum + Number(messageFindings(message).decisions?.REJECT || 0), 0)
+      : live.filter((message) => messageDecision(message) === 'RISK_REJECTED').length;
+    const entries = live.reduce((sum, message) => (
+      messageDecision(message) === 'EXECUTIONS_REPORTED'
+        ? sum + Number(messageFindings(message).opened || 0)
+        : sum
+    ), 0);
+
+    let liveDecision = 'LIVE · bots working';
+    if (entries > 0) liveDecision = `${entries} PAPER ENTRY · Risk approved`;
+    else if (riskApproved > 0) liveDecision = 'LIVE · approved, awaiting Trader';
+    else if (live.some((message) => messageDecision(message) === 'ROUTE_TO_RISK_MANAGER')) liveDecision = 'LIVE · Risk reviewing';
+    else if (live.some((message) => messageDecision(message) === 'ROUTE_TO_ANALYST')) liveDecision = 'LIVE · Analyst reviewing';
+    else if (live.some((message) => messageDecision(message) === 'INSTRUCT_SCANNER')) liveDecision = 'LIVE · Scanner instructed';
+    if (lastAge !== null && lastAge > 600) liveDecision = 'LIVE · awaiting next bot message';
+
+    const liveItems = [
+      ['Cycle decision', liveDecision],
+      ['Started', shortDate(first)],
+      ['Elapsed', first ? ageLabel((serverTime - Date.parse(first)) / 1000) : '—'],
+      ['Bot messages', live.length],
+      ['Screened in', screened || '—'],
+      ['Analyst rejects', analystRejects],
+      ['Watchlist', watchlist],
+      ['Risk rejects', riskRejected],
+      ['Risk approved', riskApproved],
+      ['Paper entries', entries],
+      ['Last bot event', recent ? `${shortTime(recent.ts)} ${messageAgent(recent)} · ${messageDecision(recent)}` : '—'],
+      ['Last completed', completedCycle ? `#${completedCycle}` : '—'],
+    ];
+    $('#cycleTag').textContent = `cycle #${activeCycle} · LIVE`;
+    $('#cycleStrip').innerHTML = liveItems.map(([label, value]) => `<div class="cycle-stat"><span>${esc(label)}</span><b>${esc(value)}</b></div>`).join('');
+  } else {
+    const summary = typeof cycle.summary === 'string' ? JSON.parse(cycle.summary || '{}') : (cycle.summary || cycle);
+    $('#cycleTag').textContent = cycle.cycle ? `cycle #${cycle.cycle}` : 'no cycles';
+    const opened = Number(summary.entries_opened ?? 0);
+    const qualified = Number(summary.qualified_signals ?? 0);
+    const approved = Number((summary.risk_decisions || {}).APPROVE ?? 0);
+    let cycleDecision = 'NO TRADE · all bots rejected';
+    if (opened > 0) cycleDecision = `${opened} PAPER ENTRY · Risk approved`;
+    else if (qualified > 0 && approved > 0) cycleDecision = 'NO TRADE · approved signal was stale';
+    else if (qualified > 0) cycleDecision = 'NO TRADE · awaiting Risk decision';
+    const cycleItems = [
+      ['Cycle decision', cycleDecision],
+      ['Started', shortDate(cycle.started_at)],
+      ['Duration', `${num((cycle.duration_ms || 0) / 1000, 1)}s`],
+      ['Discovery records', summary.discovery_records ?? '—'],
+      ['Tokens seen', summary.tokens_seen ?? '—'],
+      ['Screened in', summary.screened_in ?? '—'],
+      ['Qualified signals', summary.qualified_signals ?? '—'],
+      ['Watchlist', summary.watchlist_size ?? '—'],
+      ['Errors', Array.isArray(summary.errors) ? summary.errors.length : (summary.errors ?? 0)],
+    ];
+    $('#cycleStrip').innerHTML = cycleItems.map(([label, value]) => `<div class="cycle-stat"><span>${esc(label)}</span><b>${esc(value)}</b></div>`).join('');
+  }
 }
 
 const EDGE_POINTS = {

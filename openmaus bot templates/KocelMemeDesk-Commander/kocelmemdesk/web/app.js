@@ -194,7 +194,7 @@ function renderOverview(data) {
   }).join('');
 
   const cycle = data.cycles?.[0] || {};
-  const summary = typeof cycle.summary === 'string' ? JSON.parse(cycle.summary || '{}') : (cycle.summary || {});
+  const summary = typeof cycle.summary === 'string' ? JSON.parse(cycle.summary || '{}') : (cycle.summary || cycle);
   $('#cycleTag').textContent = cycle.cycle ? `cycle #${cycle.cycle}` : 'no cycles';
   const opened = Number(summary.entries_opened ?? 0);
   const qualified = Number(summary.qualified_signals ?? 0);
